@@ -1,0 +1,37 @@
+name: Buildfolio
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: buildfolio
+          POSTGRES_PASSWORD: buildfolio
+          POSTGRES_DB: buildfolio_e2e
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U buildfolio" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          CI: "true"
+          E2E_DATABASE_URL: postgres://buildfolio:buildfolio@localhost:5432/buildfolio_e2e

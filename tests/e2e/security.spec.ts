@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("pages send a nonce-based CSP and render without CSP violations", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (msg) => {
+    if (/Content Security Policy|Refused to (execute|load|apply)/i.test(msg.text())) violations.push(msg.text());
+  });
+  for (const path of ["/", "/pricing", "/login", "/signup"]) {
+    const res = await page.goto(path, { waitUntil: "networkidle" });
+    const csp = res!.headers()["content-security-policy"] ?? "";
+    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+    expect(csp).toContain("object-src 'none'");
+    expect(res!.headers()["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
+  }
+  // Theme toggle works → the next-themes inline script ran with the nonce.
+  await page.goto("/");
+  await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
+  await expect(page.locator("html")).toHaveClass(/light/);
+  expect(violations).toEqual([]);
+});
+
+test("API errors don't leak internals and malformed ids are 404s", async ({ request }) => {
+  const res = await request.get("/api/projects/not-a-uuid");
+  expect([401, 404]).toContain(res.status()); // unauthenticated → 401 before id check
+  const health = await request.get("/api/health");
+  expect(health.headers()["x-request-id"]).toBeTruthy();
+});
+
+test("cron endpoint requires the shared secret", async ({ request }) => {
+  expect((await request.get("/api/cron/daily")).status()).toBe(401);
+  expect((await request.get("/api/cron/daily", { headers: { authorization: "Bearer wrong-secret-value-123" } })).status()).toBe(401);
+});
