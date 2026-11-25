@@ -7,6 +7,7 @@ import type { CaseStudy } from "@/schemas/case-study";
 import { projectContentSchema, SECTION_TITLES, type ProjectContent, type ProjectUpdate, type Tone } from "@/schemas";
 import { caseStudyToSections, mergeGeneratedSections, sectionId, slugify } from "@/features/projects/content";
 import { getOwnedRepositories, isAnalysisStale } from "./repository.service";
+import { invalidatePublicPortfolio } from "@/lib/cache";
 
 async function uniqueSlug(userId: string, base: string, exceptId?: string): Promise<string> {
   const root = slugify(base);
@@ -127,6 +128,7 @@ export async function applyCaseStudyToProject(projectId: string, cs: CaseStudy, 
       evidence: t.evidence[0] ?? null,
     })),
   );
+  await invalidatePublicPortfolio(project.userId);
 }
 
 async function upsertTechnology(name: string, category: TechCategory) {
@@ -316,6 +318,7 @@ export async function updateProject(userId: string, projectId: string, input: Pr
       .set({ highlighted: sql`${schema.projectTechnologies.technologyId} in ${wantedIds}` })
       .where(eq(schema.projectTechnologies.projectId, projectId));
   }
+  await invalidatePublicPortfolio(userId);
   return getProjectForUser(userId, projectId);
 }
 
@@ -326,6 +329,7 @@ export async function setProjectPublished(userId: string, projectId: string, pub
     .where(and(eq(schema.projects.id, projectId), eq(schema.projects.userId, userId)))
     .returning();
   if (!rows[0]) throw notFound("Project");
+  await invalidatePublicPortfolio(userId);
   return rows[0];
 }
 
@@ -338,6 +342,7 @@ export async function deleteProject(userId: string, projectId: string) {
   if (rows[0].repositoryId) {
     await db().update(schema.repositories).set({ selected: false }).where(eq(schema.repositories.id, rows[0].repositoryId));
   }
+  await invalidatePublicPortfolio(userId);
 }
 
 export async function reorderProjects(userId: string, orderedIds: string[]) {
@@ -351,4 +356,5 @@ export async function reorderProjects(userId: string, orderedIds: string[]) {
     .update(schema.projects)
     .set({ displayOrder: sql`case ${schema.projects.id} ${cases} end` })
     .where(and(eq(schema.projects.userId, userId), inArray(schema.projects.id, orderedIds)));
+  await invalidatePublicPortfolio(userId);
 }

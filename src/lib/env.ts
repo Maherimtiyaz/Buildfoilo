@@ -10,6 +10,8 @@ const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   APP_URL: z.string().url().default("http://localhost:3000"),
+  /** Max Postgres connections per server instance (defaults: 3 behind a pooler, 2 direct in production, 10 in development). */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
   /** 32-byte key, base64 or hex, for AES-256-GCM token encryption. */
   ENCRYPTION_KEY: z.string().min(32, "ENCRYPTION_KEY must be a 32-byte base64 or hex string"),
 
@@ -17,7 +19,16 @@ const envSchema = z.object({
   GITHUB_CLIENT_SECRET: z.string().optional(),
 
   ANTHROPIC_API_KEY: z.string().optional(),
+  /** Quality model: used when a user explicitly regenerates a full case study. */
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+  /** Draft model: first analyses, section rewrites and release notes (the bulk of calls). */
+  ANTHROPIC_DRAFT_MODEL: z.string().default("claude-sonnet-5-5"),
+  /** Per-user monthly quotas for AI work (0 disables the quota). */
+  AI_MONTHLY_ANALYSES: z.coerce.number().int().min(0).default(30),
+  AI_MONTHLY_SECTION_REWRITES: z.coerce.number().int().min(0).default(100),
+  /** Global cap on concurrent AI jobs across all instances (Inngest), and per-instance cap on Claude calls. */
+  AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(100).default(8),
+  AI_INSTANCE_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(4),
 
   INNGEST_EVENT_KEY: z.string().optional(),
   INNGEST_SIGNING_KEY: z.string().optional(),

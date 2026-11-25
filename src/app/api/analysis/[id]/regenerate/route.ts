@@ -13,7 +13,8 @@ export const POST = authed<{ id: string }>(
     const { tone } = await parseJson(req, body);
     const row = await getAnalysisForUser(user.id, params.id);
     if (!row) throw notFound("Analysis");
-    const [result] = await startAnalyses(user, [row.repo.id], tone);
+    // An explicit full regeneration uses the quality-tier model.
+    const [result] = await startAnalyses(user, [row.repo.id], tone, { quality: true });
     if (result?.created) {
       const job = await getJobForUser(user.id, result.jobId);
       if (job) await dispatchJob(job);

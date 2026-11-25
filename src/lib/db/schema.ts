@@ -269,6 +269,9 @@ export const projectAnalyses = pgTable(
     confidence: real("confidence"),
     /** Claude model id, or "heuristic" when no AI key is configured. */
     model: text("model"),
+    /** Token usage reported by the API (null for heuristic runs), for spend tracking. */
+    inputTokens: integer("input_tokens"),
+    outputTokens: integer("output_tokens"),
     error: text("error"),
     jobId: uuid("job_id"),
     analyzedAt: timestamp("analyzed_at", { withTimezone: true }),

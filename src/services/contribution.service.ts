@@ -7,6 +7,7 @@ import { bucketKey, rangeStart } from "@/features/contributions/range";
 import { getDemoRepository } from "@/features/demo/sample-repos";
 import { RetryableJobError, type JobContext } from "./job.service";
 import { getClientForUser, getGitHubAccount } from "./github.service";
+import { invalidatePublicPortfolio } from "@/lib/cache";
 
 type RepoRef = { nameWithOwner: string; isPrivate: boolean; owner: { login: string } };
 
@@ -184,6 +185,7 @@ export async function aggregateContributions(userId: string, ctx?: JobContext) {
 
   await ctx?.progress(70, "Saving contribution data");
   await upsertContributions(rows);
+  await invalidatePublicPortfolio(userId);
   return { rows: rows.length, coverage, restrictedContributions: restricted };
 }
 

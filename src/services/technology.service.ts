@@ -3,6 +3,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { NON_PROGRAMMING_LANGUAGES } from "@/features/analysis/tech-catalog";
 import { getProjectTechnologies } from "./project.service";
+import { invalidatePublicPortfolio } from "@/lib/cache";
 
 /**
  * Technology overview across a user's projects. These are counts of where a
@@ -85,4 +86,5 @@ export async function setHighlightedTechnologies(userId: string, names: string[]
     .update(schema.projectTechnologies)
     .set({ highlighted: sql`${schema.projectTechnologies.technologyId} in ${wantedIds}` })
     .where(inArray(schema.projectTechnologies.projectId, projectIds));
+  await invalidatePublicPortfolio(userId);
 }

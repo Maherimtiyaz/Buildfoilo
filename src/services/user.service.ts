@@ -6,6 +6,7 @@ import { RESERVED_USERNAMES, usernameSchema } from "@/schemas";
 import type { User } from "@/lib/db/schema";
 import { ensurePortfolio } from "./portfolio.service";
 import { ApiError } from "@/lib/http";
+import { invalidatePublicPortfolio } from "@/lib/cache";
 
 /** Turn any string into a valid username candidate. */
 export function usernameCandidate(input: string): string {
@@ -75,6 +76,8 @@ export async function getUserById(id: string): Promise<User | null> {
 }
 
 export async function deleteAccount(userId: string): Promise<void> {
+  const user = await getUserById(userId);
   // Every user-owned table cascades from users.
   await db().delete(schema.users).where(eq(schema.users.id, userId));
+  if (user) await invalidatePublicPortfolio(userId, [user.username]);
 }

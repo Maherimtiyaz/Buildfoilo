@@ -30,3 +30,16 @@ test("cron endpoint requires the shared secret", async ({ request }) => {
   expect((await request.get("/api/cron/daily")).status()).toBe(401);
   expect((await request.get("/api/cron/daily", { headers: { authorization: "Bearer wrong-secret-value-123" } })).status()).toBe(401);
 });
+
+test("an account locks after 10 failed sign-ins, even from rotating IPs", async ({ request }) => {
+  const email = `target-${Date.now()}@example.com`;
+  const attempt = (password: string, ip: string) =>
+    request.post("/api/auth/login", {
+      headers: { origin: "http://localhost:3100", "x-forwarded-for": ip },
+      data: { email, password },
+    });
+  for (let i = 0; i < 10; i++) expect((await attempt(`wrong-password-${i}`, `10.0.0.${i}`)).status()).toBe(401);
+  const locked = await attempt("anything-at-all", "10.0.1.1");
+  expect(locked.status()).toBe(429);
+  expect((await locked.json()).error.code).toBe("account_throttled");
+});

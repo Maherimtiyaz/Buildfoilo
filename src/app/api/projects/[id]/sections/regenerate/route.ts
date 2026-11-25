@@ -4,6 +4,7 @@ import { SECTION_KINDS, TONES } from "@/schemas";
 import { getProjectForUser } from "@/services/project.service";
 import { regenerateSection } from "@/services/analysis.service";
 import { AiError } from "@/lib/ai/claude";
+import { consumeSectionRewrite } from "@/services/ai-quota.service";
 
 const body = z.object({
   sectionId: z.string().min(1).max(64),
@@ -20,6 +21,7 @@ export const POST = authed<{ id: string }>(
     const project = await getProjectForUser(user.id, params.id);
     if (!project) throw notFound("Project");
     if (!project.repositoryId) throw new ApiError(409, "no_repository", "This project isn't linked to a repository");
+    await consumeSectionRewrite(user.id);
     try {
       const suggestion = await regenerateSection({ repositoryId: project.repositoryId, ...input });
       return ok({ sectionId: input.sectionId, ...suggestion });

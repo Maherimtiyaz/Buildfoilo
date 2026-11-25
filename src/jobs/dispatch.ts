@@ -24,8 +24,8 @@ export async function runJobInline(jobId: string) {
  */
 export async function dispatchJob(job: Job) {
   if (features.inngest()) {
-    const { inngest, JOB_EVENT } = await import("./inngest");
-    await inngest.send({ name: JOB_EVENT, data: { jobId: job.id, userId: job.userId, attempt: job.attempts } });
+    const { inngest, eventForJob } = await import("./inngest");
+    await inngest.send({ name: eventForJob(job.type), data: { jobId: job.id, userId: job.userId, attempt: job.attempts } });
     return;
   }
   after(() => runJobInline(job.id).catch((err) => log.error("jobs.inline_run_failed", { error: err, jobId: job.id })));

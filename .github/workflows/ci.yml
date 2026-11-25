@@ -30,6 +30,11 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+      # Same suite against real Postgres via the production driver (catches driver-level differences PGlite hides).
+      - run: PGPASSWORD=buildfolio psql -h localhost -U buildfolio -d buildfolio_e2e -c "CREATE DATABASE buildfolio_test"
+      - run: npm run test:pg
+        env:
+          TEST_DATABASE_URL: postgres://buildfolio:buildfolio@localhost:5432/buildfolio_test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
         env:

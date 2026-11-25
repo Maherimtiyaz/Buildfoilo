@@ -5,6 +5,7 @@ import { projectContentSchema } from "@/schemas";
 import { getProjectTechnologies } from "./project.service";
 import { getTechnologyOverview } from "./technology.service";
 import { contributionHighlights, getContributionSummary } from "./contribution.service";
+import { cachedPublic, portfolioTag } from "@/lib/cache";
 
 async function findUserByUsername(username: string) {
   const [row] = await db()
@@ -15,16 +16,10 @@ async function findUserByUsername(username: string) {
   return row ?? null;
 }
 
-/**
- * Everything a public portfolio page renders. Returns null when the portfolio
- * doesn't exist or isn't published — unless `viewerId` is the owner (preview).
- * Only published, non-hidden projects and public-repository activity are exposed.
- */
-export async function getPublicPortfolio(username: string, viewerId?: string | null) {
+/** Everything a public portfolio page renders, regardless of who is viewing. */
+async function loadPortfolio(username: string) {
   const row = await findUserByUsername(username);
   if (!row) return null;
-  const isOwner = viewerId === row.user.id;
-  if (!row.portfolio.published && !isOwner) return null;
 
   const sections = await db()
     .select()
@@ -45,9 +40,8 @@ export async function getPublicPortfolio(username: string, viewerId?: string | n
     getContributionSummary(row.user.id, "12m", { publicOnly: true }),
   ]);
 
-  const { passwordHash: _ph, email: _email, ...publicUser } = row.user;
+  const { passwordHash: _ph, email: _email, emailVerifiedAt: _ev, ...publicUser } = row.user;
   return {
-    isOwner,
     user: publicUser,
     portfolio: row.portfolio,
     sections,
@@ -69,21 +63,36 @@ export async function getPublicPortfolio(username: string, viewerId?: string | n
     highlights: contributionHighlights(contributions),
   };
 }
+
+/**
+ * Public portfolio data. Anonymous views are served from Next's data cache
+ * (invalidated by `invalidatePublicPortfolio` on every relevant write, with
+ * a 10-minute backstop). The owner always gets a fresh read, so edits and
+ * unpublished previews show immediately. Returns null when the portfolio
+ * doesn't exist or isn't published, unless the viewer is its owner.
+ */
+export async function getPublicPortfolio(username: string, viewerId?: string | null) {
+  const cached = await cachedPublic(["portfolio", username.toLowerCase()], [portfolioTag(username)], () => loadPortfolio(username));
+  if (!cached) return null;
+  const isOwner = Boolean(viewerId && viewerId === cached.user.id);
+  if (isOwner) {
+    const fresh = await loadPortfolio(username);
+    return fresh ? { isOwner: true, ...fresh } : null;
+  }
+  if (!cached.portfolio.published) return null;
+  return { isOwner: false, ...cached };
+}
 export type PublicPortfolio = NonNullable<Awaited<ReturnType<typeof getPublicPortfolio>>>;
 
-export async function getPublicProject(username: string, slug: string, viewerId?: string | null) {
+async function loadProject(username: string, slug: string) {
   const row = await findUserByUsername(username);
   if (!row) return null;
-  const isOwner = viewerId === row.user.id;
-  if (!row.portfolio.published && !isOwner) return null;
-
   const [p] = await db()
     .select({ project: schema.projects, repo: schema.repositories })
     .from(schema.projects)
     .leftJoin(schema.repositories, eq(schema.repositories.id, schema.projects.repositoryId))
     .where(and(eq(schema.projects.userId, row.user.id), eq(schema.projects.slug, slug)));
   if (!p) return null;
-  if ((!p.project.published || p.project.hidden) && !isOwner) return null;
 
   const [techs, notes] = await Promise.all([
     getProjectTechnologies([p.project.id]),
@@ -93,9 +102,8 @@ export async function getPublicProject(username: string, slug: string, viewerId?
       .where(and(eq(schema.releaseNotes.projectId, p.project.id), eq(schema.releaseNotes.published, true)))
       .orderBy(desc(schema.releaseNotes.releaseDate)),
   ]);
-  const { passwordHash: _ph, email: _email, ...publicUser } = row.user;
+  const { passwordHash: _ph, email: _email, emailVerifiedAt: _ev, ...publicUser } = row.user;
   return {
-    isOwner,
     user: publicUser,
     portfolio: row.portfolio,
     project: { ...p.project, content: projectContentSchema.parse(p.project.content) },
@@ -104,6 +112,18 @@ export async function getPublicProject(username: string, slug: string, viewerId?
     technologies: techs,
     releaseNotes: notes,
   };
+}
+
+/** Same caching rules as getPublicPortfolio. Hidden or unpublished projects are visible to the owner only. */
+export async function getPublicProject(username: string, slug: string, viewerId?: string | null) {
+  const cached = await cachedPublic(["project", username.toLowerCase(), slug], [portfolioTag(username)], () => loadProject(username, slug));
+  if (!cached) return null;
+  if (viewerId && viewerId === cached.user.id) {
+    const fresh = await loadProject(username, slug);
+    return fresh ? { isOwner: true, ...fresh } : null;
+  }
+  if (!cached.portfolio.published || !cached.project.published || cached.project.hidden) return null;
+  return { isOwner: false, ...cached };
 }
 
 export async function listPublishedPortfolios() {

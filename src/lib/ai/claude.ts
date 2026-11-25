@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 import { env } from "@/lib/env";
+import { log } from "@/lib/logger";
 
 export class AiError extends Error {
   constructor(
@@ -28,8 +29,32 @@ export function __setClaudeClientForTests(fake: Anthropic | null) {
   client = fake;
 }
 
-export function aiModel(): string {
-  return env().ANTHROPIC_MODEL;
+export type ModelTier = "draft" | "quality";
+
+/** Draft tier (default) for bulk work; quality tier for explicit "regenerate" requests. */
+export function aiModel(tier: ModelTier = "draft"): string {
+  return tier === "quality" ? env().ANTHROPIC_MODEL : env().ANTHROPIC_DRAFT_MODEL;
+}
+
+export type AiUsage = { model: string; inputTokens: number; outputTokens: number; cacheReadTokens: number };
+
+/**
+ * Per-instance concurrency cap on Claude calls. Inngest enforces the global
+ * cap across instances; this protects deployments that run jobs inline and
+ * smooths bursts within one instance.
+ */
+let active = 0;
+const waiting: (() => void)[] = [];
+async function withSlot<T>(fn: () => Promise<T>): Promise<T> {
+  const limit = env().AI_INSTANCE_CONCURRENCY;
+  if (active >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+  active++;
+  try {
+    return await fn();
+  } finally {
+    active--;
+    waiting.shift()?.();
+  }
 }
 
 type StructuredRequest<S extends z.ZodType> = {
@@ -38,6 +63,9 @@ type StructuredRequest<S extends z.ZodType> = {
   schema: S;
   maxTokens?: number;
   effort?: "low" | "medium" | "high";
+  tier?: ModelTier;
+  /** Called with token usage after each successful API response (for spend tracking). */
+  onUsage?: (usage: AiUsage) => void;
 };
 
 /**
@@ -49,13 +77,18 @@ type StructuredRequest<S extends z.ZodType> = {
  * decline on the primary model is retried on a fallback model within the call.
  */
 export async function generateStructured<S extends z.ZodType>(req: StructuredRequest<S>): Promise<z.infer<S>> {
+  return withSlot(() => generateStructuredInner(req));
+}
+
+async function generateStructuredInner<S extends z.ZodType>(req: StructuredRequest<S>): Promise<z.infer<S>> {
   const anthropic = getClient();
+  const model = aiModel(req.tier);
   let lastError: AiError | null = null;
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       const response = await anthropic.beta.messages.parse({
-        model: aiModel(),
+        model,
         max_tokens: req.maxTokens ?? 16_000,
         betas: ["server-side-fallback-2026-07-01"],
         fallbacks: "default",
@@ -64,6 +97,16 @@ export async function generateStructured<S extends z.ZodType>(req: StructuredReq
         output_config: { format: betaZodOutputFormat(req.schema), effort: req.effort ?? "medium" },
       });
 
+      if (response.usage) {
+        const usage: AiUsage = {
+          model: response.model ?? model,
+          inputTokens: (response.usage.input_tokens ?? 0) + (response.usage.cache_creation_input_tokens ?? 0) + (response.usage.cache_read_input_tokens ?? 0),
+          outputTokens: response.usage.output_tokens ?? 0,
+          cacheReadTokens: response.usage.cache_read_input_tokens ?? 0,
+        };
+        log.info("ai.usage", usage);
+        req.onUsage?.(usage);
+      }
       if (response.stop_reason === "refusal") {
         throw new AiError("refusal", "The model declined to analyse this repository.");
       }

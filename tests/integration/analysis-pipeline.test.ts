@@ -84,7 +84,7 @@ async function runAnalysis(user: { id: string }, repoId: string) {
 describe("AI analysis pipeline", () => {
   it("collects filtered evidence, calls Claude with escaped untrusted data, and stores a validated case study", async () => {
     const { user, repo, gh } = await setup();
-    const parse = fakeClaude([{ stop_reason: "end_turn", parsed_output: validModelOutput }]);
+    const parse = fakeClaude([{ stop_reason: "end_turn", parsed_output: validModelOutput, model: "claude-sonnet-5-5", usage: { input_tokens: 1000, cache_read_input_tokens: 20000, output_tokens: 3000 } }]);
 
     const { result, outcome } = await runAnalysis(user, repo.id);
     expect(outcome.status).toBe("completed");
@@ -103,7 +103,7 @@ describe("AI analysis pipeline", () => {
     expect(userPrompt).not.toContain("supersecretvalue123");
 
     const [analysis] = await db.select().from(schema.projectAnalyses).where(eq(schema.projectAnalyses.id, result.analysisId));
-    expect(analysis).toMatchObject({ status: "completed", model: "claude-opus-5-5", confidence: 1 });
+    expect(analysis).toMatchObject({ status: "completed", model: "claude-sonnet-5-5", confidence: 1, inputTokens: 21000, outputTokens: 3000 });
     expect(analysis!.evidence!.detected.map((d) => d.name)).toEqual(expect.arrayContaining(["Next.js", "BullMQ", "TypeScript"]));
 
     const [project] = await db.select().from(schema.projects);

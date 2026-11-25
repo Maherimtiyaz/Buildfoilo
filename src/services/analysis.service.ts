@@ -3,7 +3,7 @@ import { and, desc, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/lib/db";
 import { features } from "@/lib/env";
-import { AiError, aiModel, generateStructured } from "@/lib/ai/claude";
+import { AiError, aiModel, generateStructured, type AiUsage, type ModelTier } from "@/lib/ai/claude";
 import { GitHubError, GitHubRateLimitError, assertRepoFullName, type GitHubClient } from "@/lib/github/client";
 import type { GhCommit, GhPull, GhTree } from "@/lib/github/types";
 import type { Repository, User } from "@/lib/db/schema";
@@ -32,6 +32,7 @@ import { RetryableJobError, createJob, type JobContext } from "./job.service";
 import { getClientForUser, getGitHubAccount } from "./github.service";
 import { applyCaseStudyToProject, ensureProjectForRepository } from "./project.service";
 import { getOwnedRepositories } from "./repository.service";
+import { assertAnalysisQuota } from "./ai-quota.service";
 
 const encodePath = (p: string) => p.split("/").map(encodeURIComponent).join("/");
 
@@ -170,26 +171,54 @@ export async function collectEvidence(client: GitHubClient, repo: Repository, ow
 
 /* ------------------------------------------------- generation (stages 2–4) */
 
-export async function generateCaseStudy(evidence: AnalysisEvidence, tone: Tone): Promise<{ caseStudy: CaseStudy; model: string }> {
+export async function generateCaseStudy(
+  evidence: AnalysisEvidence,
+  tone: Tone,
+  tier: ModelTier = "draft",
+): Promise<{ caseStudy: CaseStudy; model: string; usage: { inputTokens: number; outputTokens: number } | null }> {
   if (!features.ai()) {
-    return { caseStudy: buildHeuristicCaseStudy(evidence), model: "heuristic" };
+    return { caseStudy: buildHeuristicCaseStudy(evidence), model: "heuristic", usage: null };
   }
+  // Sum usage across the (at most two) attempts so retries are counted too.
+  let usage: { model: string; inputTokens: number; outputTokens: number } | null = null;
   const raw = await generateStructured({
     system: ANALYSIS_SYSTEM_PROMPT,
     user: buildAnalysisUserPrompt(evidence, tone),
     schema: caseStudyModelSchema,
     maxTokens: 16_000,
     effort: "medium",
+    tier,
+    onUsage: (u: AiUsage) => {
+      usage = { model: u.model, inputTokens: (usage?.inputTokens ?? 0) + u.inputTokens, outputTokens: (usage?.outputTokens ?? 0) + u.outputTokens };
+    },
   });
-  return { caseStudy: normalizeCaseStudy(raw), model: aiModel() };
+  const final = usage as { model: string; inputTokens: number; outputTokens: number } | null;
+  return {
+    caseStudy: normalizeCaseStudy(raw),
+    model: final?.model ?? aiModel(tier),
+    usage: final ? { inputTokens: final.inputTokens, outputTokens: final.outputTokens } : null,
+  };
 }
 
 /* -------------------------------------------------------------- orchestration */
 
 /** Queue analyses for repositories the user owns. Returns one job per repository. */
-export async function startAnalyses(user: User, repositoryIds: string[], tone: Tone = "professional") {
+/**
+ * `quality: true` (an explicit "regenerate case study") uses the quality-tier
+ * model; everything else uses the cheaper draft tier. Both count against the
+ * monthly AI quota.
+ */
+export async function startAnalyses(user: User, repositoryIds: string[], tone: Tone = "professional", opts: { quality?: boolean } = {}) {
   const repos = await getOwnedRepositories(user.id, repositoryIds);
   if (!repos.length) throw new ApiError(404, "not_found", "No matching repositories");
+  // Analyses already in flight are reused and don't consume quota.
+  const inflightCount = (
+    await db()
+      .select({ id: schema.projectAnalyses.id })
+      .from(schema.projectAnalyses)
+      .where(and(inArray(schema.projectAnalyses.repositoryId, repos.map((r) => r.id)), inArray(schema.projectAnalyses.status, ["pending", "processing"])))
+  ).length;
+  await assertAnalysisQuota(user.id, repos.length - inflightCount);
   const results: { repositoryId: string; analysisId: string; jobId: string; created: boolean }[] = [];
 
   for (const repo of repos) {
@@ -209,7 +238,7 @@ export async function startAnalyses(user: User, repositoryIds: string[], tone: T
       userId: user.id,
       type: "analyze_repository",
       idempotencyKey: `analyze:${repo.id}`,
-      payload: { analysisId: analysis!.id, tone },
+      payload: { analysisId: analysis!.id, tone, quality: Boolean(opts.quality) },
     });
     await db().update(schema.projectAnalyses).set({ jobId: job.id }).where(eq(schema.projectAnalyses.id, analysis!.id));
     results.push({ repositoryId: repo.id, analysisId: analysis!.id, jobId: job.id, created });
@@ -228,6 +257,7 @@ function userFacingAnalysisError(err: unknown): string {
 export async function runAnalysisJob(ctx: JobContext) {
   const analysisId = String(ctx.job.payload.analysisId ?? "");
   const tone = (ctx.job.payload.tone as Tone | undefined) ?? "professional";
+  const tier: ModelTier = ctx.job.payload.quality ? "quality" : "draft";
   const [row] = await db()
     .select({ analysis: schema.projectAnalyses, repo: schema.repositories })
     .from(schema.projectAnalyses)
@@ -252,7 +282,7 @@ export async function runAnalysisJob(ctx: JobContext) {
     await ctx.checkCancelled();
 
     await ctx.progress(40, features.ai() ? "Generating case study with Claude" : "Building case study from repository evidence");
-    const { caseStudy, model } = await generateCaseStudy(evidence, tone);
+    const { caseStudy, model, usage } = await generateCaseStudy(evidence, tone, tier);
     await ctx.checkCancelled();
 
     await ctx.progress(85, "Saving project");
@@ -264,6 +294,8 @@ export async function runAnalysisJob(ctx: JobContext) {
         evidence,
         confidence: caseStudy.confidence.overall,
         model,
+        inputTokens: usage?.inputTokens ?? null,
+        outputTokens: usage?.outputTokens ?? null,
         analyzedAt: new Date(),
       })
       .where(eq(schema.projectAnalyses.id, analysisId));
@@ -374,12 +406,13 @@ export async function regenerateSection(input: {
     schema: sectionOutputSchema,
     maxTokens: 8_000,
     effort: "low",
+    tier: "draft",
   });
   return {
     body: out.body.slice(0, 20_000),
     basis: out.basis,
     evidence: out.evidence.slice(0, 30).map((e) => e.slice(0, 300)),
     note: out.note.slice(0, 500),
-    model: aiModel(),
+    model: aiModel("draft"),
   };
 }

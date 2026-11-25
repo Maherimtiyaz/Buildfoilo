@@ -4,6 +4,7 @@ import { db, schema } from "@/lib/db";
 import type { Portfolio, PortfolioSection, User } from "@/lib/db/schema";
 import { ApiError } from "@/lib/http";
 import type { PortfolioSectionType, PortfolioUpdate } from "@/schemas";
+import { invalidatePublicPortfolio } from "@/lib/cache";
 
 export const DEFAULT_SECTIONS: { type: PortfolioSectionType; title: string }[] = [
   { type: "about", title: "About" },
@@ -109,6 +110,8 @@ export async function updatePortfolio(user: User, input: PortfolioUpdate) {
       }
     }
   });
+  // The old username's cached page must disappear too.
+  await invalidatePublicPortfolio(user.id, [user.username]);
   return getPortfolioWithSections(user.id);
 }
 
@@ -119,5 +122,6 @@ export async function setPortfolioPublished(userId: string, published: boolean) 
     .set({ published, publishedAt: published ? (portfolio.publishedAt ?? new Date()) : portfolio.publishedAt })
     .where(eq(schema.portfolios.id, portfolio.id))
     .returning();
+  await invalidatePublicPortfolio(userId);
   return row!;
 }

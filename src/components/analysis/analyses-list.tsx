@@ -30,7 +30,24 @@ export type AnalysisRow = {
   projectId: string | null;
 };
 
-export function AnalysesList({ analyses, aiEnabled, model }: { analyses: AnalysisRow[]; aiEnabled: boolean; model: string | null }) {
+export type AiUsageView = {
+  analyses: { used: number; limit: number };
+  sectionRewrites: { used: number; limit: number };
+  resetsAt: string;
+};
+
+function QuotaMeter({ label, used, limit }: { label: string; used: number; limit: number }) {
+  if (limit === 0) return <p className="text-xs text-fg-subtle">{label}: unlimited</p>;
+  const pct = Math.min(100, (used / limit) * 100);
+  return (
+    <div className="min-w-44 flex-1">
+      <div className="flex justify-between text-xs"><span className="text-fg-muted">{label}</span><span className="tabular-nums text-fg">{used} / {limit}</span></div>
+      <Progress value={pct} label={`${label}: ${used} of ${limit} used`} className="mt-1.5" />
+    </div>
+  );
+}
+
+export function AnalysesList({ analyses, aiEnabled, model, qualityModel, usage }: { analyses: AnalysisRow[]; aiEnabled: boolean; model: string | null; qualityModel?: string | null; usage?: AiUsageView | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
   const { jobs } = useJobs((job) => {
@@ -60,13 +77,26 @@ export function AnalysesList({ analyses, aiEnabled, model }: { analyses: Analysi
         <CardContent className="flex flex-col gap-2 p-4 text-sm sm:flex-row sm:items-center">
           <Sparkles className="size-4 text-accent" />
           {aiEnabled ? (
-            <span className="text-fg-muted">Case studies are written by <span className="font-mono text-fg">{model}</span> from a filtered, size-limited evidence bundle. Secrets and dependencies are never sent.</span>
+            <span className="text-fg-muted">
+              First drafts are written by <span className="font-mono text-fg">{model}</span>
+              {qualityModel && qualityModel !== model && <>; “Regenerate case study” uses <span className="font-mono text-fg">{qualityModel}</span></>}. Only a filtered, size-limited evidence bundle is sent, never secrets or dependencies.
+            </span>
           ) : (
             <span className="text-fg-muted">No Anthropic API key configured — analyses build evidence-only case studies (README, manifests, commits) and leave unsupported sections empty.</span>
           )}
           <Button asChild size="sm" className="sm:ml-auto"><Link href="/dashboard/projects?tab=repositories">Analyze repositories</Link></Button>
         </CardContent>
       </Card>
+
+      {usage && (
+        <Card>
+          <CardContent className="flex flex-wrap items-center gap-6 p-4">
+            <QuotaMeter label="AI analyses this month" used={usage.analyses.used} limit={usage.analyses.limit} />
+            <QuotaMeter label="AI section rewrites" used={usage.sectionRewrites.used} limit={usage.sectionRewrites.limit} />
+            <p className="text-xs text-fg-subtle">Resets {new Date(usage.resetsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}</p>
+          </CardContent>
+        </Card>
+      )}
 
       {analyses.length === 0 ? (
         <EmptyState icon={Sparkles} title="No analyses yet" description="Select repositories and click Analyze. Each one runs in the background — you can keep working." action={<Button asChild><Link href="/dashboard/projects?tab=repositories">Choose repositories</Link></Button>} />

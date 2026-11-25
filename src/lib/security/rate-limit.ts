@@ -1,5 +1,5 @@
 import "server-only";
-import { lt, sql } from "drizzle-orm";
+import { eq, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { sha256 } from "@/lib/security/crypto";
 import { log } from "@/lib/logger";
@@ -24,9 +24,12 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
       .values({ key: sha256(key), windowStart: now, count: 1 })
       .onConflictDoUpdate({
         target: schema.rateLimits.key,
+        // Dates inside raw sql fragments must be passed as ISO strings with an explicit cast:
+        // drizzle's postgres-js driver stringifies Date params with Date#toString(), which
+        // Postgres rejects (PGlite happens to accept it, so only a real-Postgres test catches this).
         set: {
-          count: sql`case when ${schema.rateLimits.windowStart} <= ${windowStartCutoff} then 1 else ${schema.rateLimits.count} + 1 end`,
-          windowStart: sql`case when ${schema.rateLimits.windowStart} <= ${windowStartCutoff} then ${now} else ${schema.rateLimits.windowStart} end`,
+          count: sql`case when ${schema.rateLimits.windowStart} <= ${windowStartCutoff.toISOString()}::timestamptz then 1 else ${schema.rateLimits.count} + 1 end`,
+          windowStart: sql`case when ${schema.rateLimits.windowStart} <= ${windowStartCutoff.toISOString()}::timestamptz then ${now.toISOString()}::timestamptz else ${schema.rateLimits.windowStart} end`,
         },
       })
       .returning({ count: schema.rateLimits.count, windowStart: schema.rateLimits.windowStart });
@@ -37,6 +40,21 @@ export async function rateLimit(key: string, limit: number, windowMs: number): P
     log.warn("rate_limit.db_unavailable", { error: err instanceof Error ? err.message : String(err) });
     return memoryRateLimit(key, limit, windowMs);
   }
+}
+
+/** Current count for a key without incrementing it (0 if none or the window has expired). */
+export async function peekRateLimit(key: string, windowMs: number): Promise<number> {
+  try {
+    const [row] = await db().select().from(schema.rateLimits).where(eq(schema.rateLimits.key, sha256(key)));
+    if (!row || row.windowStart.getTime() <= Date.now() - windowMs) return 0;
+    return row.count;
+  } catch {
+    return 0;
+  }
+}
+
+export async function clearRateLimit(key: string): Promise<void> {
+  await db().delete(schema.rateLimits).where(eq(schema.rateLimits.key, sha256(key))).catch(() => undefined);
 }
 
 /** Delete counters whose window ended long ago (called from the daily maintenance job). */

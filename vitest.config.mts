@@ -16,5 +16,7 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 60_000,
     pool: "forks",
+    // Against a shared real Postgres (TEST_DATABASE_URL), files must not truncate each other's data.
+    fileParallelism: !process.env.TEST_DATABASE_URL,
   },
 });

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth/session";
-import { features } from "@/lib/env";
+import { env, features } from "@/lib/env";
 import { listAnalyses } from "@/services/analysis.service";
 import { getTechnologyOverview } from "@/services/technology.service";
+import { getAiUsage } from "@/services/ai-quota.service";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { AnalysisWorkspace } from "@/components/analysis/analysis-workspace";
 
@@ -11,7 +12,7 @@ export const metadata: Metadata = { title: "AI Analysis" };
 export default async function AnalysisPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser();
   const { tab } = await searchParams;
-  const [analyses, technology] = await Promise.all([listAnalyses(user.id), getTechnologyOverview(user.id)]);
+  const [analyses, technology, usage] = await Promise.all([listAnalyses(user.id), getTechnologyOverview(user.id), getAiUsage(user.id)]);
   return (
     <>
       <PageHeader
@@ -23,7 +24,9 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
         analyses={analyses}
         technology={technology}
         aiEnabled={features.ai()}
-        model={features.ai() ? process.env.ANTHROPIC_MODEL ?? "claude-opus-5-5" : null}
+        model={features.ai() ? env().ANTHROPIC_DRAFT_MODEL : null}
+        qualityModel={features.ai() ? env().ANTHROPIC_MODEL : null}
+        usage={usage.enabled ? { analyses: usage.analyses, sectionRewrites: usage.sectionRewrites, resetsAt: usage.resetsAt.toISOString() } : null}
       />
     </>
   );

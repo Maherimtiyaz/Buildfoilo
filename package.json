@@ -13,7 +13,8 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "test:pg": "TEST_DATABASE_URL=${TEST_DATABASE_URL:-postgres://buildfolio:buildfolio@localhost:5432/buildfolio_test} vitest run"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.12.0",

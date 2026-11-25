@@ -10,6 +10,7 @@ import { RetryableJobError, type JobContext } from "./job.service";
 import { getClientForUser, getGitHubAccount } from "./github.service";
 import { DEMO_REPOSITORIES } from "@/features/demo/sample-repos";
 import { chunk, excludedSet } from "@/lib/db/upsert";
+import { invalidatePublicPortfolio } from "@/lib/cache";
 
 /** Map GitHub's repository payload to our columns (list-endpoint fields only). */
 export function mapRepo(r: GhRepo) {
@@ -342,4 +343,5 @@ export async function removeDemoData(userId: string) {
   await db().delete(schema.projects).where(and(eq(schema.projects.userId, userId), inArray(schema.projects.repositoryId, demoRepos)));
   await db().delete(schema.repositories).where(and(eq(schema.repositories.userId, userId), eq(schema.repositories.isDemo, true)));
   await db().delete(schema.contributions).where(and(eq(schema.contributions.userId, userId), sql`${schema.contributions.metadata}->>'demo' = 'true'`));
+  await invalidatePublicPortfolio(userId);
 }

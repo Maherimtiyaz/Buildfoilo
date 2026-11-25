@@ -6,7 +6,10 @@
 |---|---|---|
 | `DATABASE_URL`, `APP_URL`, `ENCRYPTION_KEY` | yes | Database, public URL, token encryption key (32 bytes, base64) |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | for real use | GitHub OAuth App |
-| `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` | for AI | Claude analysis (default model `claude-opus-5-5`) |
+| `DATABASE_POOL_MAX` | optional | Connections per instance (default 3 behind a pooler, 2 direct). Use Supabase's **transaction pooler** URL in production |
+| `ANTHROPIC_API_KEY`, `ANTHROPIC_DRAFT_MODEL`, `ANTHROPIC_MODEL` | for AI | Draft tier (default Sonnet 5.5) for bulk work; quality tier (default Opus 5.5) for explicit regenerations |
+| `AI_MONTHLY_ANALYSES`, `AI_MONTHLY_SECTION_REWRITES` | recommended | Per-user monthly quotas: worst-case spend ≈ users × quota × cost per call |
+| `AI_MAX_CONCURRENCY`, `AI_INSTANCE_CONCURRENCY` | recommended | Global (Inngest) and per-instance caps on concurrent AI work; size to your Anthropic rate-limit tier |
 | `INNGEST_EVENT_KEY`, `INNGEST_SIGNING_KEY` | recommended | Durable background jobs + daily cron |
 | `CRON_SECRET` | if no Inngest | Authenticates Vercel Cron → `/api/cron/daily` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | Password reset and verification emails |
@@ -21,7 +24,8 @@
 ## Health and logs
 - `GET /api/health` reports database reachability and which integrations are active.
 - Production logs are JSON lines: `{"level","event","time",…}`. Every response carries `x-request-id`, and 500 responses include its first 8 characters as `ref …` so a user report can be matched to the log line.
-- Useful events: `api.unhandled_error`, `job.failed`, `oauth.callback_failed`, `email.send_failed`, `rate_limit.db_unavailable`, `maintenance.daily`.
+- Useful events: `api.unhandled_error`, `job.failed`, `oauth.callback_failed`, `email.send_failed`, `rate_limit.db_unavailable` (should never appear; it means the shared limiter fell back to memory), `maintenance.daily`, `auth.account_throttled` (alert on spikes), `ai.usage` (tokens per call: sum for spend), `db.direct_connection_in_production`.
+- **AI spend:** `select date_trunc('day', analyzed_at), model, sum(input_tokens), sum(output_tokens) from project_analyses group by 1, 2 order by 1 desc;`
 
 ## Common issues
 | Symptom | Likely cause | Action |

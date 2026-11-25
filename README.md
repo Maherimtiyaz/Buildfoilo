@@ -45,7 +45,7 @@ Open http://localhost:3000, create an account, and either connect GitHub or load
 | Integration | Env vars | Without it |
 |---|---|---|
 | GitHub OAuth | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Demo mode with sample repositories |
-| Claude API | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-opus-5-5`) | Evidence-only case studies, labelled “Generated without AI” |
+| Claude API | `ANTHROPIC_API_KEY`; `ANTHROPIC_DRAFT_MODEL` (default `claude-sonnet-5-5`, bulk work), `ANTHROPIC_MODEL` (default `claude-opus-5-5`, explicit regenerations); quotas `AI_MONTHLY_ANALYSES`, `AI_MONTHLY_SECTION_REWRITES`; concurrency `AI_MAX_CONCURRENCY`, `AI_INSTANCE_CONCURRENCY` | Evidence-only case studies, labelled “Generated without AI” |
 | Inngest | `INNGEST_EVENT_KEY` + `INNGEST_SIGNING_KEY` (prod) or `INNGEST_DEV=1` (local) | Jobs run in-process after the response |
 | Supabase Storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Uploads saved to `public/uploads` (local only; refused on Vercel) |
 | Resend (email) | `RESEND_API_KEY`, `EMAIL_FROM` | Reset and verification links are written to the server log, and the UI says email isn't configured |
@@ -78,6 +78,7 @@ Then set `INNGEST_DEV=1`.
 | `npm run typecheck` | `tsc --noEmit` (strict) |
 | `npm run lint` | ESLint (Next.js + React Compiler rules) |
 | `npm test` | Unit + integration tests (Vitest, in-memory PostgreSQL via PGlite) |
+| `npm run test:pg` | The same suite against a real PostgreSQL server through the production driver (`TEST_DATABASE_URL`, default `…/buildfolio_test`) |
 | `npm run test:e2e` | Playwright end-to-end tests (production build, needs PostgreSQL) |
 | `npm run db:generate` | Generate a SQL migration from `src/lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations in `./drizzle` (idempotent) |
@@ -99,7 +100,7 @@ No test needs real credentials. GitHub and Claude are mocked, and E2E uses demo 
 
 ## Deployment (Vercel + Supabase + Inngest)
 
-1. **Database**: create a Supabase project. Copy the *Session pooler* or direct connection string into `DATABASE_URL`. The *transaction* pooler (port 6543) also works; prepared statements are disabled for it automatically. Run the migrations once:
+1. **Database**: create a Supabase project. For the app, use the **transaction pooler** connection string (port 6543) as `DATABASE_URL`. Serverless runs many instances, and the pooler keeps Postgres connections bounded; prepared statements are disabled for it automatically. Use the direct or session string to run migrations. Run the migrations once:
 
    ```bash
    DATABASE_URL=... npm run db:migrate

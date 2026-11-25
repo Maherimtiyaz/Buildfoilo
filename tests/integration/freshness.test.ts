@@ -75,3 +75,35 @@ describe("stale analysis detection", () => {
     expect((await listRepositories(user.id)).find((r) => r.id === repo!.id)!.analysisStale).toBe(true);
   });
 });
+
+describe("analysis storage pruning", () => {
+  it("keeps evidence only on the newest analyses per repository and drops old failures", async () => {
+    const { pruneAnalyses, EVIDENCE_KEEP_PER_REPO } = await import("@/services/maintenance.service");
+    const user = await createUserWithPassword({ name: "P", email: "p@example.com", password: "password1234" });
+    await importDemoRepositories(user.id);
+    const [repoA, repoB] = await db.select().from(schema.repositories).where(eq(schema.repositories.userId, user.id));
+    const evidence = { collectedAt: "x" } as never;
+    const t = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000);
+    const inserted = await db
+      .insert(schema.projectAnalyses)
+      .values([
+        { repositoryId: repoA!.id, status: "completed", evidence, createdAt: t(40) },
+        { repositoryId: repoA!.id, status: "completed", evidence, createdAt: t(30) },
+        { repositoryId: repoA!.id, status: "completed", evidence, createdAt: t(20) },
+        { repositoryId: repoA!.id, status: "completed", evidence, createdAt: t(10) },
+        { repositoryId: repoB!.id, status: "completed", evidence, createdAt: t(5) },
+        { repositoryId: repoB!.id, status: "failed", createdAt: new Date(Date.now() - 40 * 86400_000) },
+      ])
+      .returning();
+
+    const result = await pruneAnalyses();
+    expect(result).toEqual({ evidenceCleared: 2, failedDeleted: 1 });
+
+    const rows = await db.select().from(schema.projectAnalyses);
+    const withEvidence = rows.filter((r) => r.evidence !== null).map((r) => r.id).sort();
+    expect(withEvidence).toEqual([inserted[2]!.id, inserted[3]!.id, inserted[4]!.id].sort());
+    expect(rows.find((r) => r.id === inserted[0]!.id)?.status).toBe("completed"); // case study row kept, only evidence cleared
+    expect(rows.some((r) => r.status === "failed")).toBe(false);
+    expect(EVIDENCE_KEEP_PER_REPO).toBe(2);
+  });
+});
