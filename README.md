@@ -49,7 +49,8 @@ Open http://localhost:3000, create an account, and either connect GitHub or load
 | Inngest | `INNGEST_EVENT_KEY` + `INNGEST_SIGNING_KEY` (prod) or `INNGEST_DEV=1` (local) | Jobs run in-process after the response |
 | Supabase Storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Uploads saved to `public/uploads` (local only; refused on Vercel) |
 | Resend (email) | `RESEND_API_KEY`, `EMAIL_FROM` | Reset and verification links are written to the server log, and the UI says email isn't configured |
-| Vercel Cron | `CRON_SECRET` | Only needed without Inngest: daily re-sync and cleanup via `/api/cron/daily` |
+| Vercel Cron | `CRON_SECRET` | Only needed without Inngest: daily re-sync and cleanup via `/api/cron/daily`. Also unlocks the `ops` section of `/api/health` |
+| Sentry | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | Errors go to structured logs only (browser errors via `/api/errors`) |
 
 **GitHub OAuth App**: https://github.com/settings/developers → *New OAuth App*
 - Homepage URL: your `APP_URL`
@@ -82,6 +83,7 @@ Then set `INNGEST_DEV=1`.
 | `npm run test:e2e` | Playwright end-to-end tests (production build, needs PostgreSQL) |
 | `npm run db:generate` | Generate a SQL migration from `src/lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations in `./drizzle` (idempotent) |
+| `npm run keys:rotate` | Re-encrypt stored secrets with the current `ENCRYPTION_KEY` (see `docs/OPERATIONS.md`) |
 
 ### Tests
 

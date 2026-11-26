@@ -126,18 +126,35 @@ export async function getPublicProject(username: string, slug: string, viewerId?
   return { isOwner: false, ...cached };
 }
 
-export async function listPublishedPortfolios() {
-  return db()
-    .select({ username: schema.users.username, updatedAt: schema.portfolios.updatedAt, userId: schema.users.id })
-    .from(schema.portfolios)
-    .innerJoin(schema.users, eq(schema.users.id, schema.portfolios.userId))
-    .where(eq(schema.portfolios.published, true))
-    .limit(50_000);
+/** Maximum URLs per sitemap file (the protocol allows 50,000; leave headroom). */
+export const SITEMAP_CHUNK = 45_000;
+
+/** Number of public URLs (published portfolios + their published, visible projects), in one query. */
+export async function countPublicUrls(): Promise<number> {
+  const [row] = await db().execute<{ n: string | number }>(sql`
+    select (select count(*) from ${schema.portfolios} where ${schema.portfolios.published})
+         + (select count(*) from ${schema.projects} p join ${schema.portfolios} pf on pf.user_id = p.user_id
+            where pf.published and p.published and not p.hidden) as n`).then((r) => (Array.isArray(r) ? r : (r as { rows: { n: string | number }[] }).rows));
+  return Number(row?.n ?? 0);
 }
 
-export async function listPublishedProjectSlugs(userId: string) {
-  return db()
-    .select({ slug: schema.projects.slug, updatedAt: schema.projects.updatedAt })
-    .from(schema.projects)
-    .where(and(eq(schema.projects.userId, userId), eq(schema.projects.published, true), eq(schema.projects.hidden, false)));
+/**
+ * One page of public URLs for the sitemap, in a single query regardless of
+ * how many portfolios exist (stable order: username, then project slug).
+ */
+export async function listPublicUrls(offset: number, limit: number): Promise<{ username: string; slug: string | null; updatedAt: Date }[]> {
+  const result = await db().execute<{ username: string; slug: string | null; updated_at: string | Date }>(sql`
+    select u.username, null::text as slug, pf.updated_at
+      from ${schema.portfolios} pf join ${schema.users} u on u.id = pf.user_id
+      where pf.published
+    union all
+    select u.username, p.slug, p.updated_at
+      from ${schema.projects} p
+      join ${schema.portfolios} pf on pf.user_id = p.user_id
+      join ${schema.users} u on u.id = p.user_id
+      where pf.published and p.published and not p.hidden
+    order by 1, 2 nulls first
+    offset ${offset} limit ${limit}`);
+  const rows = Array.isArray(result) ? result : (result as { rows: { username: string; slug: string | null; updated_at: string | Date }[] }).rows;
+  return rows.map((r) => ({ username: r.username, slug: r.slug, updatedAt: new Date(r.updated_at) }));
 }

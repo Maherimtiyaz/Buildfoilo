@@ -14,14 +14,32 @@
 | `CRON_SECRET` | if no Inngest | Authenticates Vercel Cron → `/api/cron/daily` |
 | `RESEND_API_KEY`, `EMAIL_FROM` | for email | Password reset and verification emails |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | on Vercel | Image uploads |
+| `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | optional | Error monitoring. Without them, errors still go to structured logs |
+| `ENCRYPTION_KEYS_PREVIOUS` | during rotations | Old keys still accepted for decryption |
 
-**Rotating `ENCRYPTION_KEY`** makes stored GitHub tokens unreadable. Users then see "reconnect GitHub" on their next sync. There's no data loss, but plan it.
+**Rotating `ENCRYPTION_KEY`** (zero downtime):
+1. Generate a new key. Set it as `ENCRYPTION_KEY` and move the old one to `ENCRYPTION_KEYS_PREVIOUS` (comma-separated if there are several). Deploy. Everything stays readable, and tokens are re-encrypted on next use.
+2. Run `npm run keys:rotate` with the production environment. It re-encrypts all remaining tokens and prints the new key ID.
+3. Remove the old key from `ENCRYPTION_KEYS_PREVIOUS` and deploy.
+
+**Losing the key** (no previous key configured) makes stored GitHub tokens unreadable; users reconnect GitHub. Keep keys in a secret manager.
 
 ## Scheduled work
+The daily maintenance run does all of the following:
+- re-syncs stale accounts;
+- purges expired sessions, tokens and rate-limit counters;
+- prunes old analysis evidence;
+- rolls up analytics older than 90 days;
+- deletes orphaned uploads.
+
 - **With Inngest:** the `daily-maintenance` function runs at 03:17 UTC. It queues a sync for every account not synced in 20 hours (oldest first, at most 50 per run) and purges expired sessions, auth tokens and rate-limit counters.
 - **Without Inngest:** `vercel.json` schedules `GET /api/cron/daily` at the same time. Set `CRON_SECRET` in Vercel (Vercel sends it as a bearer token). The route runs syncs sequentially for up to about 4 minutes; anything left stays pending for the next run.
 
-## Health and logs
+## Health, monitoring and alerts
+- `GET /api/health` returns liveness for uptime monitors. With `Authorization: Bearer $CRON_SECRET` it adds `ops`: `failedJobsLastHour`, `stuckJobs`, `aiTokensLast24h`. Suggested alerts: `ok=false`; `failedJobsLastHour > 20`; `stuckJobs > 0` for 30 minutes; AI tokens above your daily budget.
+- **Errors:** every uncaught server error (via `instrumentation.ts`), unhandled API error, failed job and browser crash is reported. With Sentry configured, alert on new issues and error-rate spikes there. Without it, alert on the `request.error`, `api.unhandled_error`, `job.failed` and `client.error` log events.
+
+## Logs
 - `GET /api/health` reports database reachability and which integrations are active.
 - Production logs are JSON lines: `{"level","event","time",…}`. Every response carries `x-request-id`, and 500 responses include its first 8 characters as `ref …` so a user report can be matched to the log line.
 - Useful events: `api.unhandled_error`, `job.failed`, `oauth.callback_failed`, `email.send_failed`, `rate_limit.db_unavailable` (should never appear; it means the shared limiter fell back to memory), `maintenance.daily`, `auth.account_throttled` (alert on spikes), `ai.usage` (tokens per call: sum for spend), `db.direct_connection_in_production`.

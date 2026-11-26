@@ -23,6 +23,7 @@ import {
   uuid,
   bigint,
   real,
+  date,
 } from "drizzle-orm/pg-core";
 import type {
   CaseStudy,
@@ -454,6 +455,66 @@ export const analyticsEvents = pgTable(
     index("analytics_events_portfolio_time_idx").on(t.portfolioId, t.occurredAt),
     index("analytics_events_project_idx").on(t.projectId),
   ],
+);
+
+/**
+ * Daily rollups of analytics events older than the raw-retention window.
+ * Summaries read raw events and rollups together, so totals don't change
+ * when events are rolled up.
+ */
+export const analyticsDaily = pgTable(
+  "analytics_daily",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    portfolioId: uuid("portfolio_id")
+      .notNull()
+      .references(() => portfolios.id, { onDelete: "cascade" }),
+    projectId: uuid("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    day: date("day", { mode: "string" }).notNull(),
+    eventType: analyticsEventType("event_type").notNull(),
+    referrerHost: text("referrer_host"),
+    count: integer("count").notNull(),
+  },
+  (t) => [
+    uniqueIndex("analytics_daily_bucket_key")
+      .on(t.portfolioId, t.day, t.eventType, sql`coalesce(${t.projectId}, '00000000-0000-0000-0000-000000000000'::uuid)`, sql`coalesce(${t.referrerHost}, '')`),
+    index("analytics_daily_portfolio_day_idx").on(t.portfolioId, t.day),
+  ],
+);
+
+/* ---------------------------------------------------------- usernames */
+
+/** Previous usernames, so old /@name links redirect after a rename. */
+export const usernameHistory = pgTable(
+  "username_history",
+  {
+    username: text("username").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    changedAt: timestamp("changed_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("username_history_username_key").on(sql`lower(${t.username})`), index("username_history_user_idx").on(t.userId)],
+);
+
+/* ------------------------------------------------------------ uploads */
+
+/** Every stored upload, so unreferenced files can be deleted. */
+export const uploads = pgTable(
+  "uploads",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Storage key (path inside the bucket or public/uploads). */
+    key: text("key").notNull(),
+    url: text("url").notNull(),
+    kind: text("kind").notNull(),
+    bytes: integer("bytes").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("uploads_key_key").on(t.key), index("uploads_user_idx").on(t.userId, t.createdAt)],
 );
 
 /* ------------------------------------------------------------------- jobs */

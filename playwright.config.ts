@@ -42,6 +42,7 @@ export default defineConfig({
       ENABLE_DEMO_MODE: "true",
       ANTHROPIC_API_KEY: "",
       NEXT_TELEMETRY_DISABLED: "1",
+      CRON_SECRET: "e2e-cron-secret-0123456789",
     },
   },
 });

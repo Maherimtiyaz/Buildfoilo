@@ -1,21 +1,40 @@
 import { expect, test } from "@playwright/test";
 
-test("pages send a nonce-based CSP and render without CSP violations", async ({ page }) => {
+test("static marketing pages and dynamic app pages each get the right CSP, with zero violations", async ({ page }) => {
   const violations: string[] = [];
   page.on("console", (msg) => {
-    if (/Content Security Policy|Refused to (execute|load|apply)/i.test(msg.text())) violations.push(msg.text());
+    if (/Content Security Policy|Refused to (execute|load|apply)/i.test(msg.text())) violations.push(`${page.url()}: ${msg.text()}`);
   });
-  for (const path of ["/", "/pricing", "/login", "/signup"]) {
+  // Prerendered marketing pages: no nonce exists, so the policy allows inline scripts but nothing else.
+  for (const path of ["/", "/pricing"]) {
     const res = await page.goto(path, { waitUntil: "networkidle" });
     const csp = res!.headers()["content-security-policy"] ?? "";
-    expect(csp).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+    expect(csp).toContain("script-src 'self' 'unsafe-inline'");
+    expect(csp).not.toContain("nonce-");
     expect(csp).toContain("object-src 'none'");
     expect(res!.headers()["x-request-id"]).toMatch(/^[0-9a-f-]{36}$/);
   }
-  // Theme toggle works → the next-themes inline script ran with the nonce.
+  // Dynamic pages keep the strict nonce policy.
+  for (const path of ["/login", "/signup"]) {
+    const res = await page.goto(path, { waitUntil: "networkidle" });
+    expect(res!.headers()["content-security-policy"]).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/);
+  }
+  // Theme toggle works on a static page (next-themes' inline script ran) and on a nonce page.
   await page.goto("/");
   await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
   await expect(page.locator("html")).toHaveClass(/light/);
+
+  // Signed-in dashboard pages under the nonce policy.
+  await page.goto("/signup");
+  await page.getByLabel("Name").fill("Csp Tester");
+  await page.getByLabel("Email").fill(`csp-${Date.now()}@example.com`);
+  await page.getByLabel("Password").fill("csp-password-1234");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL("**/dashboard**");
+  for (const path of ["/dashboard", "/dashboard/analysis?tab=technology", "/dashboard/portfolio", "/dashboard/settings"]) {
+    await page.goto(path, { waitUntil: "networkidle" });
+  }
+  await page.getByRole("button", { name: /Switch to (light|dark) theme/ }).click();
   expect(violations).toEqual([]);
 });
 

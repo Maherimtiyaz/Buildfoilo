@@ -60,9 +60,21 @@ export async function updatePortfolio(user: User, input: PortfolioUpdate) {
       .from(schema.users)
       .where(sql`lower(${schema.users.username}) = lower(${input.username})`);
     if (taken && taken.id !== user.id) throw new ApiError(409, "username_taken", "That username is already taken");
+    if (await isUsernameReservedForOther(input.username, user.id)) {
+      throw new ApiError(409, "username_taken", "That username was recently used by another account. Choose a different one.");
+    }
   }
+  const renamed = Boolean(input.username && input.username !== user.username);
 
   await db().transaction(async (tx) => {
+    if (renamed) {
+      // Keep the old name so /@old links redirect; the new name is no longer "history" for anyone.
+      await tx.delete(schema.usernameHistory).where(sql`lower(${schema.usernameHistory.username}) = lower(${input.username!})`);
+      if (user.username.toLowerCase() !== input.username!.toLowerCase()) {
+        await tx.delete(schema.usernameHistory).where(sql`lower(${schema.usernameHistory.username}) = lower(${user.username})`);
+        await tx.insert(schema.usernameHistory).values({ username: user.username, userId: user.id });
+      }
+    }
     const userFields = {
       ...(input.username !== undefined && { username: input.username }),
       ...(input.name !== undefined && { name: input.name }),
@@ -113,6 +125,32 @@ export async function updatePortfolio(user: User, input: PortfolioUpdate) {
   // The old username's cached page must disappear too.
   await invalidatePublicPortfolio(user.id, [user.username]);
   return getPortfolioWithSections(user.id);
+}
+
+/** Old usernames stay reserved for their previous owner for this long after a rename. */
+export const USERNAME_RESERVATION_MS = 30 * 24 * 60 * 60 * 1000;
+
+export async function isUsernameReservedForOther(username: string, userId: string): Promise<boolean> {
+  const [row] = await db()
+    .select({ userId: schema.usernameHistory.userId, changedAt: schema.usernameHistory.changedAt })
+    .from(schema.usernameHistory)
+    .where(sql`lower(${schema.usernameHistory.username}) = lower(${username})`);
+  return Boolean(row && row.userId !== userId && row.changedAt.getTime() > Date.now() - USERNAME_RESERVATION_MS);
+}
+
+/**
+ * If `username` is a former name of an existing account (and nobody holds it
+ * now), return that account's current username for a permanent redirect.
+ */
+export async function resolveFormerUsername(username: string): Promise<string | null> {
+  const [current] = await db().select({ id: schema.users.id }).from(schema.users).where(sql`lower(${schema.users.username}) = lower(${username})`);
+  if (current) return null;
+  const [row] = await db()
+    .select({ username: schema.users.username })
+    .from(schema.usernameHistory)
+    .innerJoin(schema.users, eq(schema.users.id, schema.usernameHistory.userId))
+    .where(sql`lower(${schema.usernameHistory.username}) = lower(${username})`);
+  return row?.username ?? null;
 }
 
 export async function setPortfolioPublished(userId: string, published: boolean) {

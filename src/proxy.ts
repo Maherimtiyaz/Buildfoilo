@@ -8,17 +8,24 @@ import { NextResponse, type NextRequest } from "next/server";
  * - optimistically redirects signed-out users away from /dashboard. Real
  *   session validation still happens server-side on every page and route.
  */
-function buildCsp(nonce: string): string {
+/** Prerendered marketing pages: static HTML has no per-request nonce. */
+const STATIC_PAGES = new Set(["/", "/features", "/how-it-works", "/examples", "/pricing"]);
+
+function buildCsp(nonce: string | null): string {
   const dev = process.env.NODE_ENV !== "production";
   const supabase = process.env.SUPABASE_URL ? new URL(process.env.SUPABASE_URL).origin : "https://*.supabase.co";
+  const sentry = process.env.NEXT_PUBLIC_SENTRY_DSN ? ` ${new URL(process.env.NEXT_PUBLIC_SENTRY_DSN).origin}` : "";
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
+    nonce
+      ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`
+      : // Static marketing pages render no user or AI content; Next's inline bootstrap needs 'unsafe-inline' without a nonce.
+        `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ""}`,
     // React style={} attributes and chart libraries need inline styles; scripts are the XSS vector that matters.
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: https://avatars.githubusercontent.com ${supabase}`,
     "font-src 'self' data:",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${sentry}${dev ? " ws: wss:" : ""}`,
     "frame-src 'self'",
     "frame-ancestors 'self'",
     "form-action 'self'",
@@ -43,7 +50,9 @@ export function proxy(request: NextRequest) {
   const headers = new Headers(request.headers);
   headers.set("x-request-id", requestId);
   let csp: string | null = null;
-  if (!isApi) {
+  if (!isApi && STATIC_PAGES.has(request.nextUrl.pathname)) {
+    csp = buildCsp(null);
+  } else if (!isApi) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
     csp = buildCsp(nonce);
     headers.set("x-nonce", nonce);
@@ -59,7 +68,7 @@ export function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     {
-      source: "/((?!_next/static|_next/image|favicon.svg|uploads/|robots.txt|sitemap.xml).*)",
+      source: "/((?!_next/static|_next/image|favicon.svg|uploads/|robots.txt|sitemap).*)",
       missing: [
         { type: "header", key: "next-router-prefetch" },
         { type: "header", key: "purpose", value: "prefetch" },

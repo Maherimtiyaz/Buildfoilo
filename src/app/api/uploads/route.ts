@@ -1,5 +1,6 @@
 import { authed, ok, ApiError } from "@/lib/http";
-import { storeImage, UploadError, MAX_UPLOAD_BYTES } from "@/lib/storage";
+import { UploadError, MAX_UPLOAD_BYTES } from "@/lib/storage";
+import { saveUpload } from "@/services/upload.service";
 
 /** Multipart image upload: fields `file` and `kind` ("screenshot" | "avatar"). */
 export const POST = authed(
@@ -11,7 +12,7 @@ export const POST = authed(
     const kind = form?.get("kind") === "avatar" ? "avatar" : "screenshot";
     if (!(file instanceof File)) throw new ApiError(400, "no_file", "Choose an image to upload");
     try {
-      const url = await storeImage(user.id, new Uint8Array(await file.arrayBuffer()), kind);
+      const url = await saveUpload(user.id, new Uint8Array(await file.arrayBuffer()), kind);
       return ok({ url }, { status: 201 });
     } catch (err) {
       if (err instanceof UploadError) throw new ApiError(400, "upload_rejected", err.message);

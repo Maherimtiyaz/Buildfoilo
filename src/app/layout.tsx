@@ -1,7 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { headers } from "next/headers";
 import { Geist, Geist_Mono, Instrument_Serif } from "next/font/google";
-import { Providers } from "@/components/providers";
 import { siteConfig } from "@/config/site";
 import "./globals.css";
 
@@ -30,17 +28,20 @@ export const viewport: Viewport = {
   ],
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  // Per-request CSP nonce from proxy.ts (forces dynamic rendering, required for nonces).
-  const nonce = (await headers()).get("x-nonce") ?? undefined;
+/**
+ * Root layout stays static so marketing pages can be prerendered. Theme and
+ * toast providers live in each area's layout: the dynamic areas pass the
+ * per-request CSP nonce to next-themes' inline script (see NoncedProviders).
+ */
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
+      className={`dark ${geistSans.variable} ${geistMono.variable} ${instrumentSerif.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Providers nonce={nonce}>{children}</Providers>
+        {children}
       </body>
     </html>
   );

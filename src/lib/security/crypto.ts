@@ -1,37 +1,23 @@
 import "server-only";
-import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
+import { isCurrent, keyRing, seal, unseal } from "./envelope";
 
 /**
- * AES-256-GCM envelope for secrets at rest (GitHub access tokens).
- * Format: v1.<iv b64url>.<auth tag b64url>.<ciphertext b64url>
+ * Secrets at rest (GitHub access tokens) with key rotation. See envelope.ts
+ * for the format.
+ *
+ * Rotation: set the new key as ENCRYPTION_KEY and move the old one to
+ * ENCRYPTION_KEYS_PREVIOUS (comma-separated). Everything stays readable;
+ * secrets are re-encrypted with the new key on next use, or all at once with
+ * `npm run keys:rotate`. Then the old key can be removed.
  */
-function key(): Buffer {
-  const raw = env().ENCRYPTION_KEY.trim();
-  const buf = /^[0-9a-fA-F]{64}$/.test(raw) ? Buffer.from(raw, "hex") : Buffer.from(raw, "base64");
-  if (buf.length !== 32) {
-    throw new Error("ENCRYPTION_KEY must decode to exactly 32 bytes");
-  }
-  return buf;
-}
+const ring = () => keyRing(env().ENCRYPTION_KEY, env().ENCRYPTION_KEYS_PREVIOUS);
 
-export function encryptSecret(plaintext: string): string {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", key(), iv);
-  const ciphertext = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return ["v1", iv.toString("base64url"), tag.toString("base64url"), ciphertext.toString("base64url")].join(".");
-}
-
-export function decryptSecret(payload: string): string {
-  const [version, iv, tag, ciphertext] = payload.split(".");
-  if (version !== "v1" || !iv || !tag || !ciphertext) {
-    throw new Error("Unsupported secret format");
-  }
-  const decipher = createDecipheriv("aes-256-gcm", key(), Buffer.from(iv, "base64url"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
-  return Buffer.concat([decipher.update(Buffer.from(ciphertext, "base64url")), decipher.final()]).toString("utf8");
-}
+export const encryptSecret = (plaintext: string): string => seal(ring(), plaintext);
+export const decryptSecret = (payload: string): string => unseal(ring(), payload);
+/** True when the secret should be re-encrypted with the current key (legacy format or an old key). */
+export const needsReencryption = (payload: string): boolean => !isCurrent(ring(), payload);
 
 export function randomToken(bytes = 32): string {
   return randomBytes(bytes).toString("base64url");

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { resolveFormerUsername } from "@/services/portfolio.service";
 import { ArrowLeft, ExternalLink, Scale, Star, Tag } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { env } from "@/lib/env";
@@ -51,7 +52,12 @@ const RELEASE_GROUPS = [
 export default async function PublicProjectPage({ params }: Props) {
   const { username, slug } = await params;
   const data = await load(username, slug);
-  if (!data) notFound();
+  if (!data) {
+    // Renamed account: send old links to the new address.
+    const former = usernameSchema.safeParse(username).success ? await resolveFormerUsername(username) : null;
+    if (former) permanentRedirect(`/@${former}/${slug}`);
+    notFound();
+  }
   const { project, user, portfolio } = data;
   const name = user.name ?? user.username;
   const theme = portfolioThemeProps(portfolio.theme, portfolio.accentColor);

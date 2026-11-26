@@ -4,7 +4,7 @@ import { ZodError, type ZodType } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/security/rate-limit";
 import { env } from "@/lib/env";
-import { log } from "@/lib/logger";
+import { reportError } from "@/lib/observability";
 import type { User } from "@/lib/db/schema";
 
 /** An error that is safe to show to the client. */
@@ -78,7 +78,7 @@ function handleError(err: unknown, req?: NextRequest): Response {
   }
   // Never leak internals; log server-side only, correlated by request id.
   const requestId = req?.headers.get("x-request-id") ?? undefined;
-  log.error("api.unhandled_error", { error: err, path: req ? new URL(req.url).pathname : undefined, method: req?.method, requestId });
+  reportError(err, { event: "api.unhandled_error", path: req ? new URL(req.url).pathname : undefined, method: req?.method, requestId });
   return failure(500, "internal_error", requestId ? `Something went wrong. Please try again. (ref ${requestId.slice(0, 8)})` : "Something went wrong. Please try again.");
 }
 

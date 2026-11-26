@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { resolveFormerUsername } from "@/services/portfolio.service";
 import { ArrowUpRight, ExternalLink, Mail, MapPin, Star } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth/session";
 import { env } from "@/lib/env";
@@ -109,7 +110,12 @@ export default async function PublicPortfolioPage({ params, searchParams }: Prop
   const { username } = await params;
   const { preview } = await searchParams;
   const data = await load(username);
-  if (!data) notFound();
+  if (!data) {
+    // Renamed account: send old links to the new address.
+    const former = usernameSchema.safeParse(username).success ? await resolveFormerUsername(username) : null;
+    if (former) permanentRedirect(`/@${former}`);
+    notFound();
+  }
 
   const name = data.user.name ?? data.user.username;
   const theme = portfolioThemeProps(data.portfolio.theme, data.portfolio.accentColor);

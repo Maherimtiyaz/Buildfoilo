@@ -28,7 +28,14 @@ export async function isUsernameAvailable(username: string, exceptUserId?: strin
     .from(schema.users)
     .where(sql`lower(${schema.users.username}) = lower(${username})`)
     .limit(1);
-  return rows.length === 0 || rows[0]!.id === exceptUserId;
+  if (rows.length && rows[0]!.id !== exceptUserId) return false;
+  // Recently released names stay reserved for their previous owner.
+  const [reserved] = await db()
+    .select({ userId: schema.usernameHistory.userId, changedAt: schema.usernameHistory.changedAt })
+    .from(schema.usernameHistory)
+    .where(sql`lower(${schema.usernameHistory.username}) = lower(${username})`);
+  if (reserved && reserved.userId !== exceptUserId && reserved.changedAt.getTime() > Date.now() - 30 * 24 * 60 * 60 * 1000) return false;
+  return true;
 }
 
 export async function generateUniqueUsername(seed: string): Promise<string> {

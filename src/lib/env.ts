@@ -14,6 +14,8 @@ const envSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).optional(),
   /** 32-byte key, base64 or hex, for AES-256-GCM token encryption. */
   ENCRYPTION_KEY: z.string().min(32, "ENCRYPTION_KEY must be a 32-byte base64 or hex string"),
+  /** Former keys (comma-separated), still accepted for decryption during a rotation. */
+  ENCRYPTION_KEYS_PREVIOUS: z.string().optional(),
 
   GITHUB_CLIENT_ID: z.string().optional(),
   GITHUB_CLIENT_SECRET: z.string().optional(),

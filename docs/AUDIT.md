@@ -1,6 +1,6 @@
 # Buildfolio: senior engineering audit
 
-> **Update — must-fix items remediated.** All six "must fix" findings (M1–M6) are implemented, tested and measured; see **§9 Remediation** at the end. The verdict for 10k users is now "yes", conditional only on the deployment settings in §9 and the real-credential smoke test.
+> **Update — all findings remediated.** All six "must fix" (M1–M6) and all eight "should fix" (S1–S8) items are implemented, tested and measured. See **§9** and **§10** at the end. The verdict for 10k users is now "yes", conditional only on the deployment settings in §9 and the real-credential smoke test.
 
 **Scope:** the whole application (frontend, backend, data model, background jobs, integrations, security, tests, operations) at commit `9b6bce8`.
 **Question asked:** is it complete, is the design sound, is it practical, and can it handle 10,000 users?
@@ -293,14 +293,29 @@ Implemented after the audit. Each item has automated tests; the measurements use
 
 **Deployment settings that matter:** the Supabase transaction-pooler `DATABASE_URL`, Inngest enabled (for the global AI cap and durable jobs), the AI quota and concurrency variables sized to your budget and Anthropic tier, and `CRON_SECRET` if you're not on Inngest.
 
-**Still open (from "should fix"):**
-- S1: the job poll writes to the database on every call;
-- S2: the sitemap makes one query per portfolio;
-- S3: marketing pages render dynamically because of the CSP nonce;
-- S4: images aren't resized and orphaned uploads aren't cleaned up;
-- S5: there's no encryption-key rotation;
-- S6: there's no error monitoring;
-- S7: username changes break old links;
-- S8: analytics events aren't rolled up.
+The "should fix" items were addressed next: see §10.
 
-The real-credential smoke test (§7) is still the most important step before launch.
+---
+
+## 10. Remediation of the should-fix items
+
+| # | What changed | Evidence |
+|---|---|---|
+| **S1** Job poll writes | `listRecentJobs` is read-only. The stale-job cleanup `UPDATE` runs only when a returned job is actually stuck past 15 minutes | Postgres statement log: each poll is exactly 2 `SELECT`s, **0 writes**. Integration test: running jobs untouched, stuck ones failed. Poll throughput 395 → 470 req/s |
+| **S2** Sitemap N+1 | One `UNION` query per page of URLs, ordered stably. `generateSitemaps` splits into files of 45k URLs (`/sitemap/<n>.xml`), and `robots.txt` lists every file. Rendered per request, which is now a single cheap query | Integration test on both drivers: only published, visible URLs, stable order, paging. E2E: robots → sitemap → new portfolio listed immediately |
+| **S3** Static marketing | Root layout no longer reads the nonce, so marketing pages (`/`, `/features`, `/how-it-works`, `/examples`, `/pricing`) are **prerendered static files** again. Dynamic areas (auth, dashboard) pass the nonce to the theme script through their own layouts. `proxy.ts` sends a route-aware CSP: static pages get `script-src 'self' 'unsafe-inline'` (no nonce exists; these pages render no user or AI content), and everything else keeps `'nonce-…' 'strict-dynamic'` | Build output shows `○` for marketing routes. **Homepage 120 → 565 req/s, 0 DB queries.** E2E: the right policy on each page type, **zero CSP violations** across marketing, auth and dashboard pages, theme toggle working under both. Accessibility scans still pass |
+| **S4** Images | Uploads are re-encoded with `sharp`: EXIF orientation applied, screenshots fit within 1920 px, avatars are 512 px squares, output is WebP. **All metadata (EXIF, GPS, ICC) is stripped**, which removes location data from phone photos. A decompression-bomb pixel limit applies. Every upload is recorded (`uploads` table); the daily job deletes files no avatar or screenshot references after a 24-hour grace period. Local-disk uploads are served by a strictly validated route so they work under `next start` | Unit tests: resize, no upscaling, square avatars, EXIF and GPS removed, corrupt files rejected. Integration test: orphans deleted from disk and DB, used and recent files kept. E2E: a 2600×1300 PNG upload comes back as a 1920×960 WebP |
+| **S5** Key rotation | Ciphertexts carry a key ID (`v2.<kid>.…`); legacy `v1` stays readable. `ENCRYPTION_KEYS_PREVIOUS` keeps old keys decryptable. Tokens are re-encrypted on next use, and `npm run keys:rotate` (framework-free) re-encrypts everything in one pass | Unit tests: rotate → read old → re-encrypt → retire key → old ciphertext refused; legacy v1. Integration: lazy and bulk re-encryption. **Verified on real Postgres:** a planted v1 token was rotated to v2 under a new key, decrypts with only the new key, and a second run is a no-op |
+| **S6** Monitoring | Next's `onRequestError` hook reports every uncaught server error. Unhandled API errors, failed jobs and React error-boundary crashes are also reported. Browser errors go to a rate-limited `/api/errors` that writes structured logs. **Optional Sentry** (`SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`) is loaded lazily, with strict data collection: no user info, cookies, bodies or auth headers, and the `token`/`code`/`state` query parameters removed. `GET /api/health` with the cron secret returns alertable signals: failed jobs in the last hour, stuck jobs, AI tokens in 24 h | E2E: browser error accepted and logged (visible in the server log); ops health hidden without the secret and present with it |
+| **S7** Username changes | Old usernames go into `username_history`; `/@old` and `/@old/<project>` **permanently redirect (308)** to the new name. Old names are reserved for their previous owner for 30 days, so others can't capture the traffic; the owner can reclaim theirs | Integration test: redirects, chained renames, reservation, reclaim, release after 30 days. E2E: 308 to the new URL |
+| **S8** Analytics growth | Raw events older than 90 days are rolled up nightly into `analytics_daily` (portfolio, project, day, event type, referrer host) and deleted, in one transaction. Summaries read raw events and rollups through one combined source | Integration test on both drivers: **summaries identical before and after rollup** (all-time and 30-day), idempotent, later rollups merge into existing buckets |
+
+**Test totals after this round:**
+- 130 unit/integration tests on PGlite;
+- the same 130 on real Postgres;
+- 30 end-to-end tests, including accessibility scans and CSP-violation checks.
+
+**What remains before launch:**
+1. **The real-credential smoke test (§7).** It's the one thing automated tests can't replace.
+2. **Production configuration:** the Supabase transaction-pooler URL, Inngest, the AI quota and concurrency values, Supabase Storage, `CRON_SECRET`, and optionally Sentry.
+3. **Nice-to-haves:** lazy-loading Recharts, an email-change flow, an admin/abuse dashboard, custom domains (needs Vercel credentials), billing, and load tests in CI.

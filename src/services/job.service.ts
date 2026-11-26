@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import type { Job, JobType } from "@/lib/db/schema";
-import { log } from "@/lib/logger";
+import { reportError } from "@/lib/observability";
 
 /**
  * Background job bookkeeping.
@@ -110,7 +110,7 @@ export async function runJobAttempt(
     if (err instanceof JobCancelledError) return { status: "cancelled", retry: false };
     const retryable = err instanceof RetryableJobError && job.attempts < MAX_ATTEMPTS;
     const message = err instanceof Error ? err.message : "Unknown error";
-    if (!(err instanceof RetryableJobError)) log.error("job.failed", { error: err, jobId: job.id, type: job.type, attempt: job.attempts });
+    if (!(err instanceof RetryableJobError)) reportError(err, { event: "job.failed", jobId: job.id, type: job.type, attempt: job.attempts });
     await db()
       .update(schema.jobs)
       .set(
@@ -149,9 +149,18 @@ export async function getJobForUser(userId: string, jobId: string): Promise<Job 
   return job ?? null;
 }
 
+/**
+ * Recent jobs for the dashboard (polled every few seconds). Read-only in the
+ * normal case: the stale-job cleanup write only runs when a returned job has
+ * actually been "processing" past the threshold.
+ */
 export async function listRecentJobs(userId: string, limit = 20): Promise<Job[]> {
+  const read = () => db().select().from(schema.jobs).where(eq(schema.jobs.userId, userId)).orderBy(desc(schema.jobs.createdAt)).limit(limit);
+  const jobs = await read();
+  const cutoff = Date.now() - STALE_AFTER_MS;
+  if (!jobs.some((j) => j.status === "processing" && j.startedAt && j.startedAt.getTime() < cutoff)) return jobs;
   await failStaleJobs(userId);
-  return db().select().from(schema.jobs).where(eq(schema.jobs.userId, userId)).orderBy(desc(schema.jobs.createdAt)).limit(limit);
+  return read();
 }
 
 export async function cancelJob(userId: string, jobId: string): Promise<boolean> {

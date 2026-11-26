@@ -1,7 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
-import { decryptSecret, encryptSecret } from "@/lib/security/crypto";
+import { decryptSecret, encryptSecret, needsReencryption } from "@/lib/security/crypto";
 import { GitHubClient } from "@/lib/github/client";
 import { revokeGrant, type TokenResult } from "@/lib/github/oauth";
 import type { GhEmail, GhUser } from "@/lib/github/types";
@@ -20,7 +20,27 @@ export async function getGitHubAccount(userId: string) {
 export async function getClientForUser(userId: string): Promise<GitHubClient | null> {
   const account = await getGitHubAccount(userId);
   if (!account) return null;
-  return new GitHubClient(decryptSecret(account.accessTokenEncrypted));
+  const token = decryptSecret(account.accessTokenEncrypted);
+  // Lazy key rotation: re-encrypt with the current key the first time an old envelope is used.
+  if (needsReencryption(account.accessTokenEncrypted)) {
+    await db()
+      .update(schema.githubAccounts)
+      .set({ accessTokenEncrypted: encryptSecret(token) })
+      .where(eq(schema.githubAccounts.id, account.id));
+  }
+  return new GitHubClient(token);
+}
+
+/** Re-encrypt every stored token with the current key. Returns how many were rewritten. */
+export async function reencryptAllTokens(): Promise<number> {
+  const accounts = await db().select({ id: schema.githubAccounts.id, enc: schema.githubAccounts.accessTokenEncrypted }).from(schema.githubAccounts);
+  let rewritten = 0;
+  for (const a of accounts) {
+    if (!needsReencryption(a.enc)) continue;
+    await db().update(schema.githubAccounts).set({ accessTokenEncrypted: encryptSecret(decryptSecret(a.enc)) }).where(eq(schema.githubAccounts.id, a.id));
+    rewritten++;
+  }
+  return rewritten;
 }
 
 export async function fetchGitHubIdentity(client: GitHubClient): Promise<{ profile: GhUser; email: string | null }> {

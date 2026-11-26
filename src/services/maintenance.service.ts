@@ -5,6 +5,8 @@ import { purgeRateLimits } from "@/lib/security/rate-limit";
 import { log } from "@/lib/logger";
 import type { Job } from "@/lib/db/schema";
 import { createJob } from "./job.service";
+import { rollupAnalytics } from "./analytics.service";
+import { deleteOrphanedUploads } from "./upload.service";
 
 export const RESYNC_AFTER_MS = 20 * 60 * 60 * 1000;
 export const MAX_ACCOUNTS_PER_RUN = 50;
@@ -45,11 +47,13 @@ export async function pruneAnalyses(now = new Date()): Promise<{ evidenceCleared
  *    (the sync job also refreshes contribution data), oldest first, capped
  *    per run so a single invocation stays bounded;
  * 2. purge expired sessions, used/expired auth tokens and stale rate-limit counters;
- * 3. prune old analysis evidence bundles and stale failed analyses.
+ * 3. prune old analysis evidence bundles and stale failed analyses;
+ * 4. roll raw analytics events older than 90 days into daily counts;
+ * 5. delete uploads no longer referenced by any avatar or screenshot.
  *
  * Returns the newly created jobs; the caller dispatches them.
  */
-export async function runDailyMaintenance(now = new Date()): Promise<{ queued: Job[]; purged: { sessions: number; tokens: number; evidenceCleared: number; failedAnalyses: number } }> {
+export async function runDailyMaintenance(now = new Date()): Promise<{ queued: Job[]; purged: { sessions: number; tokens: number; evidenceCleared: number; failedAnalyses: number; analyticsRolledUp: number; uploadsDeleted: number } }> {
   const due = await db()
     .select({ userId: schema.githubAccounts.userId })
     .from(schema.githubAccounts)
@@ -71,10 +75,12 @@ export async function runDailyMaintenance(now = new Date()): Promise<{ queued: J
     .returning({ id: schema.authTokens.id });
   await purgeRateLimits();
   const pruned = await pruneAnalyses(now);
+  const { rolledUp } = await rollupAnalytics(now);
+  const uploadsDeleted = await deleteOrphanedUploads(now);
 
   const result = {
     queued,
-    purged: { sessions: sessions.length, tokens: tokens.length, evidenceCleared: pruned.evidenceCleared, failedAnalyses: pruned.failedDeleted },
+    purged: { sessions: sessions.length, tokens: tokens.length, evidenceCleared: pruned.evidenceCleared, failedAnalyses: pruned.failedDeleted, analyticsRolledUp: rolledUp, uploadsDeleted },
   };
   log.info("maintenance.daily", { queued: queued.length, due: due.length, ...result.purged });
   return result;
