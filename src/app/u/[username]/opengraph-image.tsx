@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { brandMarkDataUri } from "@/config/brand";
 import { usernameSchema } from "@/schemas";
 import { getPublicPortfolio } from "@/services/public-portfolio.service";
 
@@ -29,7 +30,10 @@ export default async function Image({ params }: { params: Promise<{ username: st
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 24, opacity: 0.55 }}>
           <span>{data ? `/@${data.user.username}` : ""}</span>
-          <span>Buildfolio</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <img src={brandMarkDataUri} width={30} height={30} alt="" />
+            Buildfolio
+          </span>
         </div>
       </div>
     ),

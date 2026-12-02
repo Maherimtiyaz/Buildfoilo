@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /** Brand marks that lucide no longer ships. */
 export function GitHubIcon({ className }: { className?: string }) {
   return (
@@ -23,12 +25,32 @@ export function XIcon({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ className }: { className?: string }) {
+/**
+ * The Buildfolio mark: a "B" assembled from a spine and two stacked blocks,
+ * on a violet tile. The spine is the folio's binding; the blocks are the
+ * projects you build onto it. Paths are shared with public/favicon.svg.
+ */
+export const LOGO_PATHS = {
+  stem: { x: 8, y: 7, width: 4.5, height: 18, rx: 2.25 },
+  top: "M15 7h3.5a4 4 0 0 1 0 8H15z",
+  bottom: "M15 17h5a4 4 0 0 1 0 8H15z",
+} as const;
+
+export function Logo({ className, title }: { className?: string; title?: string }) {
+  const id = useId();
   return (
-    <svg viewBox="0 0 32 32" aria-hidden className={className}>
-      <rect width="32" height="32" rx="8" className="fill-fg" />
-      <path d="M9 8h8.5a4.5 4.5 0 0 1 2.9 7.94A4.75 4.75 0 0 1 18 24H9z" fill="none" stroke="var(--accent)" strokeWidth="2.6" strokeLinejoin="round" />
-      <circle cx="22.5" cy="9.5" r="2" fill="var(--accent)" />
+    <svg viewBox="0 0 32 32" aria-hidden={title ? undefined : true} role={title ? "img" : undefined} className={className}>
+      {title && <title>{title}</title>}
+      <defs>
+        <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#9d82ff" />
+          <stop offset="1" stopColor="#6d4aff" />
+        </linearGradient>
+      </defs>
+      <rect width="32" height="32" rx="8" fill={`url(#${id})`} />
+      <rect {...LOGO_PATHS.stem} fill="#fff" />
+      <path d={LOGO_PATHS.top} fill="#fff" />
+      <path d={LOGO_PATHS.bottom} fill="#fff" />
     </svg>
   );
 }

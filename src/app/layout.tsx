@@ -18,7 +18,13 @@ export const metadata: Metadata = {
   description: siteConfig.description,
   openGraph: { type: "website", siteName: siteConfig.name, title: siteConfig.name, description: siteConfig.description },
   twitter: { card: "summary_large_image" },
-  icons: { icon: "/favicon.svg" },
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
