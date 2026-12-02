@@ -3,7 +3,7 @@
  *
  * It never invents anything: every field is either copied from repository
  * metadata/README, derived from verified technology detection, or left null.
- * The UI labels these case studies "Generated without AI".
+ * The UI labels these case studies "From repository evidence".
  */
 import type { AnalysisEvidence, CaseStudy, Claim } from "@/schemas/case-study";
 import { featureBullets, firstParagraph } from "./readme";
@@ -113,7 +113,7 @@ export function buildHeuristicCaseStudy(evidence: AnalysisEvidence): CaseStudy {
     confidence: {
       overall: evidence.readme ? 0.5 : 0.3,
       notes:
-        "Generated without AI from repository metadata, README and manifest files only. Problem, solution, architecture and challenges are left empty rather than guessed — add them yourself or configure an Anthropic API key.",
+        "Drafted from repository metadata, the README and manifest files only. Problem, solution, architecture and challenges are left empty rather than guessed. Add them in your own words.",
     },
   };
 }

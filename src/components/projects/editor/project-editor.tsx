@@ -172,7 +172,7 @@ export function ProjectEditor({ initial, username, aiEnabled }: { initial: Proje
   async function generateNotes() {
     try {
       await api(`/api/projects/${project.id}/release-notes`, { method: "POST" });
-      toast.success("Drafting release notes", { description: aiEnabled ? undefined : "Using commit and release text only (no AI key configured)." });
+      toast.success("Drafting release notes", { description: aiEnabled ? undefined : "Drafted from your commit and release text." });
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Couldn't start release notes");
     }
@@ -262,7 +262,7 @@ export function ProjectEditor({ initial, username, aiEnabled }: { initial: Proje
         )}
         {!analysisRunning && analysis?.status === "completed" && (
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-surface/40 px-4 py-3 text-sm">
-            {isHeuristic ? <Badge variant="outline">Generated without AI</Badge> : <Badge variant="accent"><Sparkles /> AI draft</Badge>}
+            {isHeuristic ? <Badge variant="outline">From repository evidence</Badge> : <Badge variant="accent"><Sparkles /> AI draft</Badge>}
             <span className="text-fg-muted">
               Analyzed {formatRelative(analysis.analyzedAt)}
               {analysis.confidence !== null && <> · evidence confidence {Math.round(analysis.confidence * 100)}%</>}
@@ -369,12 +369,12 @@ export function ProjectEditor({ initial, username, aiEnabled }: { initial: Proje
             <CardContent className="space-y-3">
               <label className="flex items-center justify-between text-sm">Featured on portfolio <Switch checked={state.featured} onCheckedChange={(v) => update({ featured: v })} /></label>
               <label className="flex items-center justify-between text-sm">Hidden from portfolio <Switch checked={state.hidden} onCheckedChange={(v) => update({ hidden: v })} /></label>
-              <Field label="Writing tone" htmlFor="tone" hint="Used for regeneration">
+              {aiEnabled && <Field label="Writing tone" htmlFor="tone" hint="Used for regeneration">
                 <NativeSelect id="tone" value={state.tone} onChange={(e) => update({ tone: e.target.value as Tone })}>
                   {TONES.map((t) => <option key={t} value={t}>{t[0]!.toUpperCase() + t.slice(1)}</option>)}
                 </NativeSelect>
-              </Field>
-              {project.repositoryId && (
+              </Field>}
+              {aiEnabled && project.repositoryId && (
                 <Button variant="secondary" size="sm" className="w-full" onClick={regenerateAll} loading={busy === "regen-all"} disabled={analysisRunning}>
                   <RefreshCw /> Regenerate in this tone
                 </Button>

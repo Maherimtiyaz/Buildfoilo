@@ -3,7 +3,7 @@ import { FadeIn } from "./motion";
 
 export const FEATURES = [
   { icon: FileSearch, title: "Automated repository analysis", body: "Reads manifests, config, CI and selected source excerpts through the GitHub API — never the whole repo, never your secrets." },
-  { icon: ScrollText, title: "AI-generated case studies", body: "Overview, problem, solution, implementation, architecture and challenges, drafted by Claude in structured, editable sections." },
+  { icon: ScrollText, title: "Ready-made case studies", body: "Overview, features, implementation and highlights drafted from your repository, in structured sections you can edit and complete." },
   { icon: ShieldCheck, title: "Evidence-based by design", body: "Every claim is marked verified or inferred and points at the file, commit or release behind it. No invented metrics." },
   { icon: Layers, title: "Technology visualization", body: "Languages and frameworks grouped by category across your projects — shown as usage, never as a fake skill score." },
   { icon: GitCommitHorizontal, title: "Contribution intelligence", body: "Commits, pull requests, releases and activity over time, with own vs. external and public vs. private kept separate." },

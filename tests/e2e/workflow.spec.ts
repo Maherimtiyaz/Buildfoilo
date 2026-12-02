@@ -82,7 +82,7 @@ test.describe.serial("core workflow", () => {
     await page.goto("/dashboard/projects");
     await page.getByRole("link", { name: /Sample Queue Dashboard/ }).click();
     await expect(page.getByLabel("Project title").filter({ visible: true })).toHaveValue("Sample Queue Dashboard");
-    await expect(page.getByText("Generated without AI").first()).toBeVisible();
+    await expect(page.getByText("From repository evidence").first()).toBeVisible();
 
     const problem = page.getByLabel("Problem content (markdown)").filter({ visible: true });
     await problem.fill("Teams had no visibility into **stuck jobs**.");

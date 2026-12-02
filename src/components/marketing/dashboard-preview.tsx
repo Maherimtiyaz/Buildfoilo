@@ -19,7 +19,7 @@ export function DashboardPreview() {
         </div>
         <div className="grid md:grid-cols-[200px_1fr]">
           <aside className="hidden border-r border-border p-3 md:block">
-            {["Overview", "My Projects", "AI Analysis", "Portfolio Editor", "Analytics"].map((l, i) => (
+            {["Overview", "My Projects", "Analysis", "Portfolio Editor", "Analytics"].map((l, i) => (
               <div key={l} className={`rounded-md px-2.5 py-1.5 text-[13px] ${i === 1 ? "bg-surface text-fg" : "text-fg-subtle"}`}>{l}</div>
             ))}
           </aside>
@@ -27,7 +27,7 @@ export function DashboardPreview() {
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-xl font-semibold tracking-tight">Queue Dashboard</h3>
               <Badge variant="success"><CheckCircle2 /> Analyzed</Badge>
-              <Badge variant="accent"><Sparkles /> AI draft · review before publishing</Badge>
+              <Badge variant="accent"><Sparkles /> Draft · review before publishing</Badge>
             </div>
             <p className="mt-1.5 text-sm text-fg-muted">A realtime dashboard for monitoring background job queues.</p>
             <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_220px]">

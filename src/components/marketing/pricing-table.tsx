@@ -12,7 +12,7 @@ const plans = [
     features: [
       "GitHub sync for public repositories",
       "Optional private repository access",
-      "AI case studies with evidence references",
+      "Case studies with evidence references",
       "Case-study editor with autosave",
       "Public portfolio at /@username",
       "Technology & contribution insights",

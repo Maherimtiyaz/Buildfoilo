@@ -10,8 +10,8 @@ const PIPELINE = [
   ["Collect", "Repository metadata, README, manifests, config, CI workflows, a few entry-point excerpts, recent commits, pull requests and releases — all through the official GitHub API, under strict file and token budgets."],
   ["Filter & redact", "Secrets, keys, .env files, dependencies, build output, binaries and generated files are excluded by path. Anything that still looks like a credential is redacted."],
   ["Detect", "Manifests and config are parsed into a verified technology list with a pointer to the file that proves each one."],
-  ["Understand & write", "Claude reads the evidence bundle — as untrusted data — and writes a structured case study, marking each claim verified or inferred."],
-  ["Validate", "The response is schema-checked, clamped to safe limits and stored. Invalid output is retried; failures are reported, never hidden."],
+  ["Draft", "The evidence is turned into a structured case study. Each claim is marked verified or inferred, and sections without evidence are left for you to write."],
+  ["Validate", "The response is schema-checked, clamped to safe limits and stored. Failures are reported, never hidden."],
   ["Review", "You edit, verify and decide what's public. Regeneration never overwrites your edits without asking."],
 ];
 

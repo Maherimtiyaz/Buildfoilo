@@ -9,8 +9,8 @@ export const FAQ_ITEMS = [
     a: "By default only read:user and user:email — enough to read your profile and public repositories. Private repositories require GitHub's repo scope, which we only request if you explicitly tick “Include private repositories”. You can disconnect at any time; we revoke the grant and delete the stored token.",
   },
   {
-    q: "Does the AI read my whole codebase?",
-    a: "No. Buildfolio selects package manifests, configuration, CI files and a handful of entry-point excerpts under strict size limits. .env files, keys, credentials, dependencies, build output and binaries are always excluded, and anything that looks like a secret is redacted before it is stored or sent.",
+    q: "Does Buildfolio read my whole codebase?",
+    a: "No. Buildfolio selects package manifests, configuration, CI files and a handful of entry-point excerpts under strict size limits. .env files, keys, credentials, dependencies, build output and binaries are always excluded, and anything that looks like a secret is redacted before it is stored.",
   },
   {
     q: "Will it make things up about my projects?",

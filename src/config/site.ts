@@ -2,7 +2,7 @@ export const siteConfig = {
   name: "Buildfolio",
   tagline: "Your GitHub tells your story. Buildfolio makes it visible.",
   description:
-    "Turn your GitHub repositories into a professional developer portfolio with AI-powered project analysis, technical case studies, and beautiful shareable pages.",
+    "Turn your GitHub repositories into a professional developer portfolio with evidence-based project case studies, technology insights, and beautiful shareable pages.",
 };
 
 export const marketingNav = [

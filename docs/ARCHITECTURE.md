@@ -36,7 +36,7 @@ Dispatch: with Inngest configured, one Inngest function runs every job type. A r
 4. **Validate.** `normalizeCaseStudy` clamps the result into `caseStudySchema` (lengths, counts, confidence 0–1, blank claims dropped). Invalid output is retried once; refusals and truncation become typed errors with user-facing messages.
 5. **Merge.** `mergeGeneratedSections` replaces only sections the user never edited. Edited sections receive a `pendingSuggestion` to accept or dismiss, deleted sections stay deleted (`dismissedKinds`), and custom sections and ordering are preserved.
 
-Without an API key, `buildHeuristicCaseStudy` produces the same shape from evidence only. Problem, solution, architecture and challenges stay empty, and the UI labels it “Generated without AI”.
+Without an API key, `buildHeuristicCaseStudy` produces the same shape from evidence only. Problem, solution, architecture and challenges stay empty, and the UI labels it “From repository evidence”. AI-written drafts are labelled “AI draft”.
 
 ### Accuracy guardrails
 - The system prompt forbids invented users, revenue, traffic, performance, team size and contributions, and requires a basis plus evidence for each claim.

@@ -396,7 +396,7 @@ export async function regenerateSection(input: {
       body: match?.body ?? "",
       basis: "verified",
       evidence: match?.evidence ?? [],
-      note: "Generated without AI (no ANTHROPIC_API_KEY configured): only facts found in the repository are included.",
+      note: "Drafted from repository evidence: only facts found in the repository are included.",
       model: "heuristic",
     };
   }

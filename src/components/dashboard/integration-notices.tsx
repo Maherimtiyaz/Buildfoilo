@@ -13,8 +13,8 @@ export function IntegrationNotices({ hasDemoData }: { hasDemoData?: boolean }) {
         </Alert>
       )}
       {!features.ai() && (
-        <Alert variant="warning" title="AI analysis is not configured">
-          Without ANTHROPIC_API_KEY, case studies are built from repository evidence only (README, manifests, commits) and labelled “Generated without AI”. Nothing is invented to fill the gaps.
+        <Alert variant="info" title="Case studies are built from your repository evidence">
+          Buildfolio drafts what your README, manifests, commits and releases support. Sections without evidence are left empty for you to write.
         </Alert>
       )}
       {hasDemoData && (

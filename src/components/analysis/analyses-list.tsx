@@ -82,7 +82,7 @@ export function AnalysesList({ analyses, aiEnabled, model, qualityModel, usage }
               {qualityModel && qualityModel !== model && <>; “Regenerate case study” uses <span className="font-mono text-fg">{qualityModel}</span></>}. Only a filtered, size-limited evidence bundle is sent, never secrets or dependencies.
             </span>
           ) : (
-            <span className="text-fg-muted">No Anthropic API key configured — analyses build evidence-only case studies (README, manifests, commits) and leave unsupported sections empty.</span>
+            <span className="text-fg-muted">Case studies are drafted from your README, manifests, commits and releases. Sections without evidence are left empty for you to write.</span>
           )}
           <Button asChild size="sm" className="sm:ml-auto"><Link href="/dashboard/projects?tab=repositories">Analyze repositories</Link></Button>
         </CardContent>
@@ -133,7 +133,7 @@ export function AnalysesList({ analyses, aiEnabled, model, qualityModel, usage }
                       )}
                     </td>
                     <td className="px-4 py-3"><AnalysisBadge status={a.status} /></td>
-                    <td className="hidden px-4 py-3 md:table-cell">{a.model ? (a.model === "heuristic" ? <Badge variant="outline">Without AI</Badge> : <span className="font-mono text-xs text-fg-muted">{a.model}</span>) : "—"}</td>
+                    <td className="hidden px-4 py-3 md:table-cell">{a.model ? (a.model === "heuristic" ? <Badge variant="outline">Evidence</Badge> : <span className="font-mono text-xs text-fg-muted">{a.model}</span>) : "—"}</td>
                     <td className="hidden px-4 py-3 tabular-nums text-fg-muted md:table-cell">{a.confidence !== null ? `${Math.round(a.confidence * 100)}%` : "—"}</td>
                     <td className="hidden px-4 py-3 text-fg-muted sm:table-cell">{formatRelative(a.analyzedAt ?? a.createdAt)}</td>
                     <td className="px-4 py-3 text-right">

@@ -21,14 +21,14 @@ export default function HomePage() {
         <div className="relative mx-auto max-w-6xl px-5 pb-16 pt-20 md:pt-28">
           <FadeIn className="mx-auto max-w-3xl text-center">
             <Link href="/how-it-works" className="inline-flex items-center gap-2 rounded-full border border-border bg-bg-elevated/70 px-3 py-1 text-xs text-fg-muted hover:text-fg">
-              <span className="size-1.5 rounded-full bg-accent" /> AI case studies grounded in your actual code
+              <span className="size-1.5 rounded-full bg-accent" /> Case studies grounded in your actual code
               <ArrowRight className="size-3" />
             </Link>
             <h1 className="mt-7 text-5xl font-semibold tracking-[-0.035em] md:text-7xl md:leading-[1.02]">
               Your GitHub tells <Serif>your story.</Serif>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-fg-muted">
-              Turn your GitHub repositories into a professional developer portfolio with AI-powered project analysis, technical case studies, and beautiful shareable pages.
+              Turn your GitHub repositories into a professional developer portfolio with evidence-based case studies, technology insights, and beautiful shareable pages.
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button asChild size="lg">
@@ -74,15 +74,15 @@ export default function HomePage() {
       </Section>
 
       <Section
-        eyebrow="AI repository analysis"
+        eyebrow="Repository analysis"
         title={<>Reads your code like a reviewer, <Serif>not a copywriter.</Serif></>}
-        description="A modular pipeline collects only what matters — manifests, configuration, CI, entry points, commits and releases — then detects your stack deterministically before Claude writes a word."
+        description="A modular pipeline collects only what matters — manifests, configuration, CI, entry points, commits and releases — then detects your stack deterministically and drafts only what that evidence supports."
       >
         <div className="grid gap-5 md:grid-cols-3">
           {[
             { icon: Braces, title: "Deterministic detection first", body: "package.json, pyproject, go.mod, Cargo.toml, Dockerfiles and workflows are parsed into a verified technology list." },
             { icon: ShieldCheck, title: "Untrusted input, treated that way", body: "README text and commit messages are data, never instructions. Secrets are filtered by path and redacted by pattern." },
-            { icon: FileCheck2, title: "Validated, structured output", body: "Claude returns schema-constrained JSON that is validated again before anything is stored or rendered." },
+            { icon: FileCheck2, title: "Validated, structured output", body: "Every section is checked against a schema before it is stored or rendered, and empty beats invented." },
           ].map((c, i) => (
             <FadeIn key={c.title} delay={i * 0.05} className="rounded-2xl border border-border bg-bg-elevated p-6">
               <c.icon className="size-5 text-accent" />

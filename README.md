@@ -12,7 +12,7 @@ Buildfolio connects to a developer's GitHub account, analyses their repositories
 - **Accounts & freshness**: password reset, email verification, active-session management, one-click data export, a daily scheduled re-sync, and "repository changed since analysis" detection.
 - **Hardening**: nonce-based CSP, Postgres-backed rate limiting shared across instances, structured logs with request ids, and automated WCAG 2.1 AA checks.
 
-> **Demo mode.** Without GitHub OAuth credentials, Buildfolio offers clearly labelled *sample repositories* so the whole workflow can be tried. Without an Anthropic API key, analysis falls back to an evidence-only analyzer, labelled **“Generated without AI”**, that leaves unsupported sections empty instead of guessing. Buildfolio never presents demo data as real data.
+> **Demo mode.** Without GitHub OAuth credentials, Buildfolio offers clearly labelled *sample repositories* so the whole workflow can be tried. Without an Anthropic API key, analysis falls back to an evidence-only analyzer, labelled **“From repository evidence”**, that leaves unsupported sections empty instead of guessing. Buildfolio never presents demo data as real data.
 
 ---
 
@@ -21,6 +21,7 @@ Buildfolio connects to a developer's GitHub account, analyses their repositories
 Requirements: Node.js ≥ 20.9 and PostgreSQL 14+ (local, Docker, or Supabase).
 
 ```bash
+cd buildfolio
 npm install
 cp .env.example .env
 ```
@@ -45,7 +46,7 @@ Open http://localhost:3000, create an account, and either connect GitHub or load
 | Integration | Env vars | Without it |
 |---|---|---|
 | GitHub OAuth | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Demo mode with sample repositories |
-| Claude API | `ANTHROPIC_API_KEY`; `ANTHROPIC_DRAFT_MODEL` (default `claude-sonnet-5-5`, bulk work), `ANTHROPIC_MODEL` (default `claude-opus-5-5`, explicit regenerations); quotas `AI_MONTHLY_ANALYSES`, `AI_MONTHLY_SECTION_REWRITES`; concurrency `AI_MAX_CONCURRENCY`, `AI_INSTANCE_CONCURRENCY` | Evidence-only case studies, labelled “Generated without AI” |
+| Claude API | `ANTHROPIC_API_KEY`; `ANTHROPIC_DRAFT_MODEL` (default `claude-sonnet-5-5`, bulk work), `ANTHROPIC_MODEL` (default `claude-opus-5-5`, explicit regenerations); quotas `AI_MONTHLY_ANALYSES`, `AI_MONTHLY_SECTION_REWRITES`; concurrency `AI_MAX_CONCURRENCY`, `AI_INSTANCE_CONCURRENCY` | Evidence-only case studies, labelled “From repository evidence” (the default today: AI is optional) |
 | Inngest | `INNGEST_EVENT_KEY` + `INNGEST_SIGNING_KEY` (prod) or `INNGEST_DEV=1` (local) | Jobs run in-process after the response |
 | Supabase Storage | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET` | Uploads saved to `public/uploads` (local only; refused on Vercel) |
 | Resend (email) | `RESEND_API_KEY`, `EMAIL_FROM` | Reset and verification links are written to the server log, and the UI says email isn't configured |
@@ -108,7 +109,7 @@ No test needs real credentials. GitHub and Claude are mocked, and E2E uses demo 
    DATABASE_URL=... npm run db:migrate
    ```
 
-2. **Vercel**: import the repository; the app lives at the repository root, so no Root Directory change is needed. Add the environment variables from `.env.example`, with `APP_URL` set to your production URL.
+2. **Vercel**: import the repository and set **Root Directory = `buildfolio`**. Add the environment variables from `.env.example`, with `APP_URL` set to your production URL.
 3. **GitHub OAuth**: create a production OAuth App with the production callback URL.
 4. **Inngest**: install the Inngest Vercel integration (it sets `INNGEST_EVENT_KEY` and `INNGEST_SIGNING_KEY`). The endpoint is `/api/inngest`, and it also runs the daily maintenance cron. Without Inngest, set `CRON_SECRET` so the Vercel Cron in `vercel.json` can call `/api/cron/daily`. Without Inngest, jobs run inside the request's function invocation (`maxDuration = 300` on job-starting routes). That works, but Inngest adds durable retries and concurrency control.
 5. **Storage**: set the Supabase Storage variables. Local-disk uploads are refused on Vercel.

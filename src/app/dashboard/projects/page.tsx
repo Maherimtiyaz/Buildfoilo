@@ -13,7 +13,7 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const account = await getGitHubAccount(user.id);
   return (
     <>
-      <PageHeader title="My Projects" description="Choose which repositories become portfolio projects, run AI analysis, and decide what's featured or hidden." />
+      <PageHeader title="My Projects" description="Choose which repositories become portfolio projects, analyze them, and decide what's featured or hidden." />
       <ProjectsWorkspace
         initialTab={tab === "repositories" ? "repositories" : "projects"}
         github={{ configured: features.github(), connected: Boolean(account), login: account?.login ?? null }}

@@ -104,7 +104,7 @@ export function ReleasesPanel({ releases, notes: initialNotes, hasRepository, ge
           {generating ? <Loader2 className="animate-spin" /> : <Sparkles />} {generating ? "Drafting release notes…" : "Draft missing release notes"}
         </Button>
       )}
-      {notes.some((n) => n.source === "heuristic") && <Badge variant="outline">Some drafts were generated without AI</Badge>}
+      {notes.some((n) => n.source === "heuristic") && <Badge variant="outline">Some drafts use release and commit text only</Badge>}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-xl">
           <DialogTitle>Edit release notes</DialogTitle>

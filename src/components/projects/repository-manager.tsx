@@ -144,7 +144,7 @@ export function RepositoryManager({ github, demoMode, aiEnabled }: { github: Git
       const d = await api<{ analyses: { created: boolean }[] }>("/api/analysis/start", { method: "POST", json: { repositoryIds: [...selected], tone } });
       const started = d.analyses.filter((a) => a.created).length;
       toast.success(started ? `Analyzing ${started} repositor${started === 1 ? "y" : "ies"}` : "Already analyzing", {
-        description: aiEnabled ? "Claude is writing the case studies. This usually takes under a minute each." : "Building evidence-only case studies (no AI key configured).",
+        description: aiEnabled ? "Claude is writing the case studies. This usually takes under a minute each." : "Drafting case studies from your repository evidence. This takes a few seconds each.",
       });
       setSelected(new Set());
       await load();

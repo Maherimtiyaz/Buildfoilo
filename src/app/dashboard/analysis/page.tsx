@@ -7,7 +7,7 @@ import { getAiUsage } from "@/services/ai-quota.service";
 import { PageHeader } from "@/components/dashboard/page-header";
 import { AnalysisWorkspace } from "@/components/analysis/analysis-workspace";
 
-export const metadata: Metadata = { title: "AI Analysis" };
+export const metadata: Metadata = { title: "Analysis" };
 
 export default async function AnalysisPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const user = await requireUser();
@@ -16,7 +16,7 @@ export default async function AnalysisPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader
-        title="AI Analysis"
+        title="Analysis"
         description="Analysis runs, the technologies detected across your projects, and your GitHub contribution activity."
       />
       <AnalysisWorkspace

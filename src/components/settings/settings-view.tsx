@@ -143,7 +143,7 @@ export function SettingsView({ notice, verifiedNotice, emailConfigured, user, gi
         <CardContent>
           <ul className="divide-y divide-border">
             <Status ok={github.configured} label="GitHub OAuth" detail={github.configured ? "Configured" : "Not configured — demo mode available"} />
-            <Status ok={integrations.ai} label="Claude API" detail={integrations.ai ? "AI case studies enabled" : "Not configured — evidence-only case studies"} />
+            <Status ok={integrations.ai} label="Claude API" detail={integrations.ai ? "AI case studies enabled" : "Optional, off — case studies use repository evidence"} />
             <Status ok={integrations.inngest} label="Inngest background jobs" detail={integrations.inngest ? "Jobs run on Inngest with retries" : "Jobs run in-process after each request (fine for development)"} />
             <Status ok={integrations.storage.startsWith("Supabase")} label="File storage" detail={integrations.storage} />
           </ul>

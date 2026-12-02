@@ -65,7 +65,7 @@ export function SectionCard({
         ) : (
           <Tooltip content={basis.tip}><Badge variant={basis.variant} className="cursor-help">{basis.label}</Badge></Tooltip>
         )}
-        {section.source === "heuristic" && !section.userEdited && !empty && <Badge variant="outline">Generated without AI</Badge>}
+        {section.source === "heuristic" && !section.userEdited && !empty && <Badge variant="outline">From repository evidence</Badge>}
         {!section.visible && <Badge variant="neutral">Hidden</Badge>}
         <div className="ml-auto flex items-center gap-0.5">
           {canRegenerate && section.kind !== "custom" && (
