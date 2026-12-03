@@ -47,6 +47,12 @@ const envSchema = z.object({
   /** Shared secret Vercel Cron sends to /api/cron/daily (only used without Inngest). */
   CRON_SECRET: z.string().min(16).optional(),
 
+  /** "waitlist": only emails invited from the waitlist can create accounts (email or GitHub). */
+  SIGNUP_MODE: z.enum(["open", "waitlist"]).default("open"),
+  /** Shown in the privacy policy and terms: who runs this deployment and where requests go. */
+  LEGAL_OPERATOR_NAME: z.string().max(120).optional(),
+  LEGAL_CONTACT_EMAIL: z.string().email().optional(),
+
   /** Allow the demo-data path even when GitHub is configured (never in prod by default). */
   ENABLE_DEMO_MODE: z.enum(["true", "false"]).optional(),
 });

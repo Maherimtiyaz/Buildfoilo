@@ -23,6 +23,7 @@ const OAUTH_ERRORS: Record<string, string> = {
   github_linked_elsewhere: "That GitHub account is already connected to another Buildfolio account.",
   github_not_configured: "GitHub sign-in isn't configured on this deployment.",
   rate_limited: "Too many attempts. Please wait a few minutes and try again.",
+  waitlist_only: "Buildfolio is invite-only during early access. Join the waitlist, or sign in with the email your invite was sent to.",
 };
 
 type Mode = "login" | "signup";

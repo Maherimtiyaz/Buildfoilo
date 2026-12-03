@@ -6,7 +6,7 @@ export default async function globalSetup() {
   const sql = postgres(url, { max: 1, onnotice: () => {} });
   try {
     const [{ exists }] = await sql<{ exists: boolean }[]>`select to_regclass('public.users') is not null as exists`;
-    if (exists) await sql`TRUNCATE users, technologies, rate_limits RESTART IDENTITY CASCADE`;
+    if (exists) await sql`TRUNCATE users, technologies, rate_limits, waitlist RESTART IDENTITY CASCADE`;
   } finally {
     await sql.end();
   }

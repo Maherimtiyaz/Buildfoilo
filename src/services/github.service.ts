@@ -8,8 +8,11 @@ import type { GhEmail, GhUser } from "@/lib/github/types";
 import type { User } from "@/lib/db/schema";
 import { ensurePortfolio } from "./portfolio.service";
 import { findUserByEmail, generateUniqueUsername, getUserById } from "./user.service";
+import { canCreateAccount } from "./waitlist.service";
 
 export class GitHubLinkError extends Error {}
+/** Waitlist mode: this GitHub identity would create a new account for an email that isn't invited. */
+export class WaitlistOnlyError extends Error {}
 
 export async function getGitHubAccount(userId: string) {
   const [account] = await db().select().from(schema.githubAccounts).where(eq(schema.githubAccounts.userId, userId));
@@ -80,6 +83,7 @@ export async function connectGitHubAccount(input: {
   if (!user && currentUserId) user = await getUserById(currentUserId);
   if (!user && email) user = await findUserByEmail(email);
   if (!user) {
+    if (!(await canCreateAccount(email))) throw new WaitlistOnlyError("Not invited");
     const username = await generateUniqueUsername(profile.login);
     [user] = await db()
       .insert(schema.users)

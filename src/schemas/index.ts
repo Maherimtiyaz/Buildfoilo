@@ -41,6 +41,14 @@ export const signupSchema = z.object({
   password: passwordSchema,
 });
 
+export const waitlistSchema = z.object({
+  email: emailSchema,
+  /** Optional referral tag from the link (?ref=x). */
+  source: z.string().trim().toLowerCase().regex(/^[a-z0-9_-]{1,32}$/).optional().catch(undefined),
+  /** Honeypot: hidden from people, filled in by bots. */
+  website: z.string().max(200).optional(),
+});
+
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, "Enter your password").max(200),

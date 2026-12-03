@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { primaryCta } from "@/config/launch";
 import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +9,7 @@ const plans = [
     name: "Free",
     price: "$0",
     note: "during early access",
-    cta: { label: "Build my portfolio", href: "/signup" },
+    cta: primaryCta(),
     features: [
       "GitHub sync for public repositories",
       "Optional private repository access",

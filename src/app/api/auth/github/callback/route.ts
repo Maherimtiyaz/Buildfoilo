@@ -6,7 +6,7 @@ import { GitHubClient } from "@/lib/github/client";
 import { safeEqual } from "@/lib/security/crypto";
 import { safeRedirectPath } from "@/lib/validation/url";
 import { createSession, getCurrentUser } from "@/lib/auth/session";
-import { connectGitHubAccount, fetchGitHubIdentity, GitHubLinkError } from "@/services/github.service";
+import { connectGitHubAccount, fetchGitHubIdentity, GitHubLinkError, WaitlistOnlyError } from "@/services/github.service";
 import { createJob } from "@/services/job.service";
 import { dispatchJob } from "@/jobs/dispatch";
 import { log } from "@/lib/logger";
@@ -55,6 +55,7 @@ export async function GET(req: NextRequest) {
     return res;
   } catch (err) {
     if (err instanceof GitHubLinkError) return fail("github_linked_elsewhere");
+    if (err instanceof WaitlistOnlyError) return fail("waitlist_only");
     log.error("oauth.callback_failed", { error: err, requestId: req.headers.get("x-request-id") });
     return fail("github_failed");
   }

@@ -9,7 +9,7 @@ import { NextResponse, type NextRequest } from "next/server";
  *   session validation still happens server-side on every page and route.
  */
 /** Prerendered marketing pages: static HTML has no per-request nonce. */
-const STATIC_PAGES = new Set(["/", "/features", "/how-it-works", "/examples", "/pricing"]);
+const STATIC_PAGES = new Set(["/", "/features", "/how-it-works", "/examples", "/pricing", "/waitlist", "/privacy", "/terms"]);
 
 function buildCsp(nonce: string | null): string {
   const dev = process.env.NODE_ENV !== "production";

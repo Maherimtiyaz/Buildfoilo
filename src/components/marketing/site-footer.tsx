@@ -1,16 +1,18 @@
 import Link from "next/link";
+import { primaryCta } from "@/config/launch";
 import { Logo } from "@/components/ui/icons";
 import { siteConfig } from "@/config/site";
 
 const columns = [
   { title: "Product", links: [["Features", "/features"], ["How it works", "/how-it-works"], ["Examples", "/examples"], ["Pricing", "/pricing"]] },
-  { title: "Account", links: [["Sign in", "/login"], ["Create account", "/signup"], ["Dashboard", "/dashboard"]] },
-] as const;
+  { title: "Account", links: [["Sign in", "/login"], [primaryCta().label, primaryCta().href], ["Dashboard", "/dashboard"]] },
+  { title: "Legal", links: [["Privacy", "/privacy"], ["Terms", "/terms"]] },
+];
 
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 md:grid-cols-[1.5fr_1fr_1fr]">
+      <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:grid-cols-2 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div>
           <Link href="/" className="flex items-center gap-2.5 font-semibold">
             <Logo className="size-7" /> Buildfolio

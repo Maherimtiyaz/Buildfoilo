@@ -160,6 +160,24 @@ export const authTokens = pgTable(
  * Fixed-window rate-limit counters shared by every app instance. Keys are
  * SHA-256 hashed so IP addresses are never stored in clear text.
  */
+/**
+ * Early-access waitlist. Emails are stored lower-cased; `invitedAt` is set by
+ * `npm run waitlist invite`, and only invited emails may sign up while
+ * SIGNUP_MODE=waitlist.
+ */
+export const waitlist = pgTable(
+  "waitlist",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    /** Where the signup came from (a short ref such as "x" or "linkedin"), if the link carried one. */
+    source: text("source"),
+    invitedAt: timestamp("invited_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("waitlist_email_key").on(t.email)],
+);
+
 export const rateLimits = pgTable(
   "rate_limits",
   {

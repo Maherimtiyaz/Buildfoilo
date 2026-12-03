@@ -16,7 +16,7 @@ export default async function sitemap({ id }: { id: Promise<string> }): Promise<
   const base = process.env.APP_URL ?? "http://localhost:3000";
   const marketing: MetadataRoute.Sitemap =
     page === 0
-      ? ["", "/features", "/how-it-works", "/examples", "/pricing"].map((p) => ({ url: `${base}${p}`, changeFrequency: "weekly", priority: p ? 0.6 : 1 }))
+      ? ["", "/features", "/how-it-works", "/examples", "/pricing", "/waitlist", "/privacy", "/terms"].map((p) => ({ url: `${base}${p}`, changeFrequency: "weekly", priority: p ? 0.6 : 1 }))
       : [];
   try {
     const rows = await listPublicUrls(page * SITEMAP_CHUNK, SITEMAP_CHUNK);

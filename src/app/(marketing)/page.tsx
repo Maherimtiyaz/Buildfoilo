@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { primaryCta } from "@/config/launch";
 import { ArrowRight, Braces, FileCheck2, Lock, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GitHubIcon } from "@/components/ui/icons";
@@ -32,8 +33,8 @@ export default function HomePage() {
             </p>
             <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row">
               <Button asChild size="lg">
-                <Link href="/signup">
-                  Build my portfolio <ArrowRight />
+                <Link href={primaryCta().href}>
+                  {primaryCta().label} <ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" variant="outline">
@@ -151,7 +152,7 @@ export default function HomePage() {
           </h2>
           <div className="relative mt-8 flex justify-center">
             <Button asChild size="lg">
-              <Link href="/signup">Build my portfolio <ArrowRight /></Link>
+              <Link href={primaryCta().href}>{primaryCta().label} <ArrowRight /></Link>
             </Button>
           </div>
         </div>

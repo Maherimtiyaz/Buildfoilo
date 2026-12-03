@@ -4,10 +4,12 @@ import { createUserWithPassword } from "@/services/user.service";
 import { createSession } from "@/lib/auth/session";
 import { sendVerificationEmail } from "@/services/account.service";
 import { log } from "@/lib/logger";
+import { assertSignupAllowed } from "@/services/waitlist.service";
 
 export const POST = publicRoute(
   async (req) => {
     const input = await parseJson(req, signupSchema);
+    await assertSignupAllowed(input.email);
     const user = await createUserWithPassword(input);
     await createSession(user.id);
     // Best effort: a mail outage must not block signup; the user can resend from Settings.

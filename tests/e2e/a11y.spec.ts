@@ -13,7 +13,7 @@ async function audit(page: Page, label: string) {
 }
 
 test.describe("accessibility", () => {
-  for (const path of ["/", "/features", "/how-it-works", "/pricing", "/examples", "/login", "/signup", "/forgot-password"]) {
+  for (const path of ["/", "/features", "/how-it-works", "/pricing", "/examples", "/login", "/signup", "/forgot-password", "/waitlist", "/privacy", "/terms"]) {
     test(`public page ${path}`, async ({ page }) => {
       await page.goto(path);
       await audit(page, path);

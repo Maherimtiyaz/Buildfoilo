@@ -10,7 +10,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { marketingNav } from "@/config/site";
 import { cn } from "@/lib/utils";
 
-export function SiteHeader() {
+export function SiteHeader({ cta }: { cta: { href: string; label: string } }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   return (
@@ -40,7 +40,7 @@ export function SiteHeader() {
             <Link href="/login">Sign in</Link>
           </Button>
           <Button asChild size="sm">
-            <Link href="/signup">Build my portfolio</Link>
+            <Link href={cta.href}>{cta.label}</Link>
           </Button>
         </div>
         <button
@@ -66,7 +66,7 @@ export function SiteHeader() {
               <Link href="/login">Sign in</Link>
             </Button>
             <Button asChild className="flex-1">
-              <Link href="/signup">Get started</Link>
+              <Link href={cta.href}>{cta.href === "/signup" ? "Get started" : cta.label}</Link>
             </Button>
           </div>
         </div>

@@ -68,3 +68,31 @@ Automated tests mock GitHub and Claude. Before launch, run this by hand in stagi
 8. Publish the portfolio → open `/@username` signed out → share preview (OG image) renders.
 9. Disconnect GitHub → the grant is gone at github.com/settings/applications.
 10. Trigger `/api/cron/daily` (or the Inngest function) → `maintenance.daily` logged.
+
+
+## Early access: the waitlist
+
+1. Set `SIGNUP_MODE=waitlist` and redeploy. Every "Build my portfolio" button becomes "Join the waitlist", `/signup` says it is invite-only, and both email signup and first-time GitHub sign-in refuse emails that are not invited. Existing accounts are never blocked.
+2. People join at `/waitlist`. Add `?ref=x` or `?ref=linkedin` to links you post to see which channel each signup came from.
+3. Invite in batches (run with the production `DATABASE_URL`):
+
+   ```bash
+   npm run waitlist -- list
+   npm run waitlist -- invite --next 25
+   npm run waitlist -- invite someone@example.com
+   ```
+
+4. Inviting only marks the address. Email each person yourself: link to `/signup` and tell them to use the invited address (GitHub sign-in works if their verified GitHub email is the invited one).
+5. `npm run waitlist -- export > waitlist.csv` exports everyone; `npm run waitlist -- remove <email>` honours removal requests. Deleting an account also removes its waitlist entry.
+6. To open signup to everyone, set `SIGNUP_MODE=open` and redeploy.
+
+The `/api/waitlist` endpoint answers the same whether or not an email is already listed, so it can't be used to check who signed up. It is rate-limited (5 per hour per IP), rejects cross-site posts and ignores bots that fill the hidden honeypot field.
+
+## Legal pages
+
+`/privacy` and `/terms` describe what this codebase actually does (what is collected, retention windows, export and deletion). Before launch:
+
+- set `LEGAL_OPERATOR_NAME` and `LEGAL_CONTACT_EMAIL`;
+- keep the provider list in the privacy policy in line with what you actually use;
+- update `legal.updated` in `src/config/launch.ts` whenever the text changes, and before turning on AI drafting, add what is sent to Anthropic (the policy currently says drafting runs without AI);
+- have both pages reviewed by a lawyer for your jurisdiction.

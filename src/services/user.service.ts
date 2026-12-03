@@ -1,4 +1,5 @@
 import "server-only";
+import { removeFromWaitlist } from "./waitlist.service";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
@@ -87,4 +88,5 @@ export async function deleteAccount(userId: string): Promise<void> {
   // Every user-owned table cascades from users.
   await db().delete(schema.users).where(eq(schema.users.id, userId));
   if (user) await invalidatePublicPortfolio(userId, [user.username]);
+  await removeFromWaitlist(user?.email);
 }

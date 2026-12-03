@@ -52,6 +52,8 @@ Open http://localhost:3000, create an account, and either connect GitHub or load
 | Resend (email) | `RESEND_API_KEY`, `EMAIL_FROM` | Reset and verification links are written to the server log, and the UI says email isn't configured |
 | Vercel Cron | `CRON_SECRET` | Only needed without Inngest: daily re-sync and cleanup via `/api/cron/daily`. Also unlocks the `ops` section of `/api/health` |
 | Sentry | `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` | Errors go to structured logs only (browser errors via `/api/errors`) |
+| Waitlist | `SIGNUP_MODE=waitlist` | Signup is open to everyone. With `waitlist`, every call to action becomes "Join the waitlist" and only invited emails can create accounts (email or GitHub). Read at build time: redeploy after changing it |
+| Legal pages | `LEGAL_OPERATOR_NAME`, `LEGAL_CONTACT_EMAIL` | `/privacy` and `/terms` name "Buildfolio" and point to the website instead of an email address. Set both before launch |
 
 **GitHub OAuth App**: https://github.com/settings/developers → *New OAuth App*
 - Homepage URL: your `APP_URL`
@@ -85,6 +87,7 @@ Then set `INNGEST_DEV=1`.
 | `npm run db:generate` | Generate a SQL migration from `src/lib/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations in `./drizzle` (idempotent) |
 | `npm run keys:rotate` | Re-encrypt stored secrets with the current `ENCRYPTION_KEY` (see `docs/OPERATIONS.md`) |
+| `npm run waitlist -- list` | Waitlist: `list`, `invite <email…>`, `invite --next <n>`, `export` (CSV), `remove <email…>` (see `docs/OPERATIONS.md`) |
 
 ### Tests
 
@@ -124,7 +127,7 @@ Health check: `GET /api/health` reports database connectivity and which integrat
 ```
 src/
   app/                    Next.js App Router
-    (marketing)/          /, /features, /how-it-works, /examples, /pricing
+    (marketing)/          /, /features, /how-it-works, /examples, /pricing, /waitlist, /privacy, /terms
     (auth)/               /login, /signup
     dashboard/            authenticated app (overview, projects, editor, analysis, portfolio, analytics, settings)
     u/[username]/         public portfolio (served at /@username via rewrite) + project pages + OG image
@@ -157,7 +160,7 @@ All JSON responses use `{ "data": … }` or `{ "error": { "code", "message", "is
 | Insights | `GET /api/technologies`, `POST /api/technologies/highlight`, `GET /api/contributions`, `POST /api/contributions/refresh`, `GET /api/analytics`, `POST /api/analytics/track` (public beacon) |
 | Jobs | `GET /api/jobs`, `GET /api/jobs/[id]`, `POST /api/jobs/[id]/cancel`, `/api/inngest` |
 | Account | `POST /api/auth/password/forgot`, `POST /api/auth/password/reset`, `GET /api/auth/verify-email`, `POST /api/auth/verify-email/resend`, `GET/DELETE /api/account/sessions`, `DELETE /api/account/sessions/[id]`, `GET /api/account/export`, `DELETE /api/account` |
-| Other | `POST /api/uploads`, `GET /api/cron/daily` (Vercel Cron), `GET /api/health` |
+| Other | `POST /api/uploads`, `POST /api/waitlist` (public), `GET /api/cron/daily` (Vercel Cron), `GET /api/health` |
 
 ---
 

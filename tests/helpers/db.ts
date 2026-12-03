@@ -46,5 +46,5 @@ export async function setupTestDb(): Promise<{ db: Database; close: () => Promis
 }
 
 export async function resetTables(db: Database) {
-  await db.execute(sql`TRUNCATE users, technologies, rate_limits RESTART IDENTITY CASCADE`);
+  await db.execute(sql`TRUNCATE users, technologies, rate_limits, waitlist RESTART IDENTITY CASCADE`);
 }

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { primaryCta } from "@/config/launch";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { FeatureGrid } from "@/components/marketing/feature-grid";
@@ -30,7 +31,7 @@ export default function FeaturesPage() {
             </div>
           ))}
         </dl>
-        <Button asChild size="lg" className="mt-12"><Link href="/signup">Build my portfolio</Link></Button>
+        <Button asChild size="lg" className="mt-12"><Link href={primaryCta().href}>{primaryCta().label}</Link></Button>
       </Section>
     </>
   );
